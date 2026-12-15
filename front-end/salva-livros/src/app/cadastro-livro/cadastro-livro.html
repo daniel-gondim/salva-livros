@@ -1,0 +1,50 @@
+<h2>{{ modoEdicao ? 'Editar Livro' : 'Novo Livro' }}</h2>
+
+@if (carregando()) {
+  <p>Carregando...</p>
+} @else {
+  @if (erro()) {
+    <p class="erro-geral">{{ erro() }}</p>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()">
+    <div class="campo">
+      <label for="titulo">Título</label>
+      <input id="titulo" type="text" formControlName="titulo" />
+      @if (form.controls.titulo.invalid && form.controls.titulo.touched) {
+        <span class="erro-campo">Título é obrigatório.</span>
+      }
+    </div>
+
+    <div class="campo">
+      <label for="autor">Autor</label>
+      <input id="autor" type="text" formControlName="autor" />
+      @if (form.controls.autor.invalid && form.controls.autor.touched) {
+        <span class="erro-campo">Autor é obrigatório.</span>
+      }
+    </div>
+
+    <div class="campo">
+      <label for="categoria">Categoria</label>
+      <input id="categoria" type="text" formControlName="categoria" />
+      @if (form.controls.categoria.invalid && form.controls.categoria.touched) {
+        <span class="erro-campo">Categoria é obrigatória.</span>
+      }
+    </div>
+
+    <div class="campo">
+      <label for="editora">Editora</label>
+      <input id="editora" type="text" formControlName="editora" />
+    </div>
+
+    <div class="campo">
+      <label for="isbn">ISBN</label>
+      <input id="isbn" type="text" formControlName="isbn" />
+    </div>
+
+    <div class="acoes">
+      <button type="submit" [disabled]="salvando()">Salvar</button>
+      <a routerLink="/catalogo">Cancelar</a>
+    </div>
+  </form>
+}

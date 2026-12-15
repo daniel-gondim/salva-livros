@@ -1,0 +1,39 @@
+<h2>Livros</h2>
+
+<a routerLink="/catalogo/novo">Novo Livro</a>
+
+@if (carregando()) {
+  <p>Carregando...</p>
+} @else if (erro()) {
+  <p class="erro-geral">{{ erro() }}</p>
+} @else if (livros().length === 0) {
+  <p>Nenhum livro cadastrado.</p>
+} @else {
+  <table>
+    <thead>
+      <tr>
+        <th>Título</th>
+        <th>Autor</th>
+        <th>Categoria</th>
+        <th>Editora</th>
+        <th>ISBN</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (livro of livros(); track livro.id) {
+        <tr>
+          <td>{{ livro.titulo }}</td>
+          <td>{{ livro.autor }}</td>
+          <td>{{ livro.categoria }}</td>
+          <td>{{ livro.editora }}</td>
+          <td>{{ livro.isbn }}</td>
+          <td class="acoes">
+            <a [routerLink]="['/catalogo', livro.id, 'editar']">Editar</a>
+            <button type="button" (click)="excluir(livro)">Excluir</button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}

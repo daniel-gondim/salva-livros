@@ -1,0 +1,28 @@
+.campo {
+  display: flex;
+  flex-direction: column;
+  max-width: 24rem;
+  margin-bottom: 1rem;
+
+  label {
+    margin-bottom: 0.25rem;
+    font-weight: 600;
+  }
+}
+
+.erro-campo {
+  color: #b00020;
+  font-size: 0.85rem;
+  margin-top: 0.25rem;
+}
+
+.erro-geral {
+  color: #b00020;
+  margin-bottom: 1rem;
+}
+
+.acoes {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}

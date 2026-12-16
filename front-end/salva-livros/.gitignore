@@ -44,6 +44,9 @@ __screenshots__/
 /test-results
 /blob-report
 
+# TypeScript
+*.tsbuildinfo
+
 # System files
 .DS_Store
 Thumbs.db

@@ -64,3 +64,32 @@ test.describe('Catálogo de livros', () => {
     await expect(listaLivros.linhaDoLivro(dados.titulo)).toHaveCount(0);
   });
 });
+
+test.describe('Casos de erro conhecidos', () => {
+  // https://github.com/daniel-gondim/salva-livros/issues/1
+  // O backend não trata a violação da constraint única de ISBN: o segundo
+  // cadastro estoura 500 e a tela só mostra a mensagem genérica de erro,
+  // sem indicar que o problema é o ISBN duplicado. Este teste documenta o
+  // comportamento atual (defeituoso) e deve ser atualizado quando a
+  // issue #1 for corrigida.
+  test('deve exibir apenas um erro genérico ao cadastrar isbn duplicado', async ({ page }) => {
+    const primeiroLivro = criarDadosLivro();
+    const segundoLivro = criarDadosLivro('-duplicado');
+    segundoLivro.isbn = primeiroLivro.isbn;
+
+    const cadastroLivro = new CadastroLivroPage(page);
+    const listaLivros = new ListaLivrosPage(page);
+
+    await cadastroLivro.cadastrar(primeiroLivro);
+    await expect(page).toHaveURL(/\/catalogo$/);
+
+    await cadastroLivro.cadastrar(segundoLivro);
+
+    await expect(page).toHaveURL(/\/catalogo\/novo$/);
+    await expect(page.getByText('Não foi possível salvar. Verifique os campos obrigatórios.')).toBeVisible();
+    await expect(listaLivros.linhaDoLivro(segundoLivro.titulo)).toHaveCount(0);
+
+    await listaLivros.ir();
+    await listaLivros.excluir(primeiroLivro.titulo);
+  });
+});

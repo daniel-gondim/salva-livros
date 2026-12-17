@@ -13,8 +13,6 @@ test.describe('Catálogo de livros', () => {
 
     await expect(page).toHaveURL(/\/catalogo$/);
     await expect(listaLivros.celulasDoLivro(dados.titulo)).toHaveText(valoresDaLinha(dados));
-
-    await listaLivros.excluir(dados.titulo);
   });
 
   test('deve listar os livros cadastrados', async ({ page }) => {
@@ -30,9 +28,6 @@ test.describe('Catálogo de livros', () => {
 
     await expect(listaLivros.celulasDoLivro(primeiroLivro.titulo)).toHaveText(valoresDaLinha(primeiroLivro));
     await expect(listaLivros.celulasDoLivro(segundoLivro.titulo)).toHaveText(valoresDaLinha(segundoLivro));
-
-    await listaLivros.excluir(primeiroLivro.titulo);
-    await listaLivros.excluir(segundoLivro.titulo);
   });
 
   test('deve carregar os dados do livro no formulário de edição', async ({ page }) => {
@@ -48,9 +43,6 @@ test.describe('Catálogo de livros', () => {
     await expect(cadastroLivro.campos.categoria).toHaveValue(dados.categoria);
     await expect(cadastroLivro.campos.editora).toHaveValue(dados.editora);
     await expect(cadastroLivro.campos.isbn).toHaveValue(dados.isbn);
-
-    await listaLivros.ir();
-    await listaLivros.excluir(dados.titulo);
   });
 
   test('deve editar todos os campos de um livro existente', async ({ page }) => {
@@ -67,8 +59,6 @@ test.describe('Catálogo de livros', () => {
     await expect(page).toHaveURL(/\/catalogo$/);
     await expect(listaLivros.celulasDoLivro(dadosAtualizados.titulo)).toHaveText(valoresDaLinha(dadosAtualizados));
     await expect(listaLivros.linhaDoLivro(dados.titulo)).toHaveCount(0);
-
-    await listaLivros.excluir(dadosAtualizados.titulo);
   });
 
   // PUT é substituição completa: editar só o título não pode apagar os demais campos.
@@ -86,8 +76,6 @@ test.describe('Catálogo de livros', () => {
     await expect(page).toHaveURL(/\/catalogo$/);
     await expect(listaLivros.celulasDoLivro(dadosAtualizados.titulo)).toHaveText(valoresDaLinha(dadosAtualizados));
     await expect(listaLivros.linhaDoLivro(dados.titulo)).toHaveCount(0);
-
-    await listaLivros.excluir(dadosAtualizados.titulo);
   });
 
   test('deve excluir um livro', async ({ page }) => {
@@ -132,7 +120,5 @@ test.describe('Casos de erro conhecidos', () => {
     await listaLivros.ir();
     await expect(listaLivros.celulasDoLivro(primeiroLivro.titulo)).toHaveText(valoresDaLinha(primeiroLivro));
     await expect(listaLivros.linhaDoLivro(segundoLivro.titulo)).toHaveCount(0);
-
-    await listaLivros.excluir(primeiroLivro.titulo);
   });
 });

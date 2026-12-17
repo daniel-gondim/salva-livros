@@ -6,6 +6,9 @@ export interface DadosLivro {
   isbn: string;
 }
 
+// Marca os livros criados pelos testes, para a limpeza no fim da suíte.
+export const PREFIXO_ISBN_E2E = 'isbn-e2e-';
+
 export function criarDadosLivro(sufixo = ''): DadosLivro {
   const identificador = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
   return {
@@ -13,7 +16,7 @@ export function criarDadosLivro(sufixo = ''): DadosLivro {
     autor: `Autor E2E${sufixo}`,
     categoria: `Categoria E2E${sufixo}`,
     editora: `Editora E2E${sufixo}`,
-    isbn: `isbn-e2e-${identificador}`,
+    isbn: `${PREFIXO_ISBN_E2E}${identificador}`,
   };
 }
 

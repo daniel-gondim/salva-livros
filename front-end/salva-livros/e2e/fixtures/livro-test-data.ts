@@ -10,9 +10,9 @@ export function criarDadosLivro(sufixo = ''): DadosLivro {
   const identificador = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
   return {
     titulo: `Livro E2E ${identificador}${sufixo}`,
-    autor: 'Autor E2E',
-    categoria: 'Categoria E2E',
-    editora: 'Editora E2E',
+    autor: `Autor E2E${sufixo}`,
+    categoria: `Categoria E2E${sufixo}`,
+    editora: `Editora E2E${sufixo}`,
     isbn: `isbn-e2e-${identificador}`,
   };
 }

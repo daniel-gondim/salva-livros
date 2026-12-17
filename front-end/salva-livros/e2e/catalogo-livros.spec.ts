@@ -12,30 +12,66 @@ test.describe('Catálogo de livros', () => {
     await cadastroLivro.cadastrar(dados);
 
     await expect(page).toHaveURL(/\/catalogo$/);
-    await expect(listaLivros.linhaDoLivro(dados.titulo)).toBeVisible();
+    await listaLivros.esperarLivroNaLista(dados);
 
     await listaLivros.excluir(dados.titulo);
   });
 
   test('deve listar os livros cadastrados', async ({ page }) => {
+    const primeiroLivro = criarDadosLivro('-primeiro');
+    const segundoLivro = criarDadosLivro('-segundo');
+    const cadastroLivro = new CadastroLivroPage(page);
+    const listaLivros = new ListaLivrosPage(page);
+
+    await cadastroLivro.cadastrar(primeiroLivro);
+    await expect(page).toHaveURL(/\/catalogo$/);
+    await cadastroLivro.cadastrar(segundoLivro);
+    await expect(page).toHaveURL(/\/catalogo$/);
+
+    await listaLivros.esperarLivroNaLista(primeiroLivro);
+    await listaLivros.esperarLivroNaLista(segundoLivro);
+
+    await listaLivros.excluir(primeiroLivro.titulo);
+    await listaLivros.excluir(segundoLivro.titulo);
+  });
+
+  test('deve carregar os dados do livro no formulário de edição', async ({ page }) => {
     const dados = criarDadosLivro();
     const cadastroLivro = new CadastroLivroPage(page);
     const listaLivros = new ListaLivrosPage(page);
 
     await cadastroLivro.cadastrar(dados);
+    await listaLivros.irParaEditar(dados.titulo);
 
-    const linha = listaLivros.linhaDoLivro(dados.titulo);
-    await expect(linha).toContainText(dados.autor);
-    await expect(linha).toContainText(dados.categoria);
-    await expect(linha).toContainText(dados.editora);
-    await expect(linha).toContainText(dados.isbn);
+    await cadastroLivro.esperarFormularioCom(dados);
 
+    await listaLivros.ir();
     await listaLivros.excluir(dados.titulo);
   });
 
-  test('deve editar um livro existente', async ({ page }) => {
+  test('deve editar todos os campos de um livro existente', async ({ page }) => {
     const dados = criarDadosLivro();
     const dadosAtualizados = criarDadosLivro('-editado');
+    const cadastroLivro = new CadastroLivroPage(page);
+    const listaLivros = new ListaLivrosPage(page);
+
+    await cadastroLivro.cadastrar(dados);
+    await listaLivros.irParaEditar(dados.titulo);
+    await cadastroLivro.esperarFormularioCom(dados);
+    await cadastroLivro.preencher(dadosAtualizados);
+    await cadastroLivro.salvar();
+
+    await expect(page).toHaveURL(/\/catalogo$/);
+    await listaLivros.esperarLivroNaLista(dadosAtualizados);
+    await expect(listaLivros.linhaDoLivro(dados.titulo)).toHaveCount(0);
+
+    await listaLivros.excluir(dadosAtualizados.titulo);
+  });
+
+  // PUT é substituição completa: editar só o título não pode apagar os demais campos.
+  test('deve preservar os demais campos ao editar apenas o título', async ({ page }) => {
+    const dados = criarDadosLivro();
+    const dadosAtualizados = { ...dados, titulo: `${dados.titulo}-editado` };
     const cadastroLivro = new CadastroLivroPage(page);
     const listaLivros = new ListaLivrosPage(page);
 
@@ -45,7 +81,7 @@ test.describe('Catálogo de livros', () => {
     await cadastroLivro.salvar();
 
     await expect(page).toHaveURL(/\/catalogo$/);
-    await expect(listaLivros.linhaDoLivro(dadosAtualizados.titulo)).toBeVisible();
+    await listaLivros.esperarLivroNaLista(dadosAtualizados);
     await expect(listaLivros.linhaDoLivro(dados.titulo)).toHaveCount(0);
 
     await listaLivros.excluir(dadosAtualizados.titulo);
@@ -57,7 +93,7 @@ test.describe('Catálogo de livros', () => {
     const listaLivros = new ListaLivrosPage(page);
 
     await cadastroLivro.cadastrar(dados);
-    await expect(listaLivros.linhaDoLivro(dados.titulo)).toBeVisible();
+    await listaLivros.esperarLivroNaLista(dados);
 
     await listaLivros.excluir(dados.titulo);
 
@@ -87,9 +123,13 @@ test.describe('Casos de erro conhecidos', () => {
 
     await expect(page).toHaveURL(/\/catalogo\/novo$/);
     await expect(page.getByText('Não foi possível salvar. Verifique os campos obrigatórios.')).toBeVisible();
+
+    // A verificação de ausência precisa rodar na listagem: em /catalogo/novo
+    // não há tabela, então toHaveCount(0) passaria sempre.
+    await listaLivros.ir();
+    await listaLivros.esperarLivroNaLista(primeiroLivro);
     await expect(listaLivros.linhaDoLivro(segundoLivro.titulo)).toHaveCount(0);
 
-    await listaLivros.ir();
     await listaLivros.excluir(primeiroLivro.titulo);
   });
 });

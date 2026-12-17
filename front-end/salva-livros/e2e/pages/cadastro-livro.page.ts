@@ -1,4 +1,4 @@
-import { Page } from '@playwright/test';
+import { Page, expect } from '@playwright/test';
 import { DadosLivro } from '../fixtures/livro-test-data';
 
 export class CadastroLivroPage {
@@ -24,6 +24,14 @@ export class CadastroLivroPage {
     if (dados.isbn !== undefined) {
       await this.page.getByLabel('ISBN').fill(dados.isbn);
     }
+  }
+
+  async esperarFormularioCom(dados: DadosLivro): Promise<void> {
+    await expect(this.page.getByLabel('Título')).toHaveValue(dados.titulo);
+    await expect(this.page.getByLabel('Autor')).toHaveValue(dados.autor);
+    await expect(this.page.getByLabel('Categoria')).toHaveValue(dados.categoria);
+    await expect(this.page.getByLabel('Editora')).toHaveValue(dados.editora);
+    await expect(this.page.getByLabel('ISBN')).toHaveValue(dados.isbn);
   }
 
   async salvar(): Promise<void> {

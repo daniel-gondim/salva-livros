@@ -1,37 +1,30 @@
-import { Page, expect } from '@playwright/test';
+import { Locator, Page } from '@playwright/test';
 import { DadosLivro } from '../fixtures/livro-test-data';
 
 export class CadastroLivroPage {
-  constructor(private readonly page: Page) {}
+  readonly campos: Record<keyof DadosLivro, Locator>;
+
+  constructor(private readonly page: Page) {
+    this.campos = {
+      titulo: page.getByLabel('Título'),
+      autor: page.getByLabel('Autor'),
+      categoria: page.getByLabel('Categoria'),
+      editora: page.getByLabel('Editora'),
+      isbn: page.getByLabel('ISBN'),
+    };
+  }
 
   async irParaNovoLivro(): Promise<void> {
     await this.page.goto('/catalogo/novo');
   }
 
   async preencher(dados: Partial<DadosLivro>): Promise<void> {
-    if (dados.titulo !== undefined) {
-      await this.page.getByLabel('Título').fill(dados.titulo);
+    for (const campo of Object.keys(this.campos) as (keyof DadosLivro)[]) {
+      const valor = dados[campo];
+      if (valor !== undefined) {
+        await this.campos[campo].fill(valor);
+      }
     }
-    if (dados.autor !== undefined) {
-      await this.page.getByLabel('Autor').fill(dados.autor);
-    }
-    if (dados.categoria !== undefined) {
-      await this.page.getByLabel('Categoria').fill(dados.categoria);
-    }
-    if (dados.editora !== undefined) {
-      await this.page.getByLabel('Editora').fill(dados.editora);
-    }
-    if (dados.isbn !== undefined) {
-      await this.page.getByLabel('ISBN').fill(dados.isbn);
-    }
-  }
-
-  async esperarFormularioCom(dados: DadosLivro): Promise<void> {
-    await expect(this.page.getByLabel('Título')).toHaveValue(dados.titulo);
-    await expect(this.page.getByLabel('Autor')).toHaveValue(dados.autor);
-    await expect(this.page.getByLabel('Categoria')).toHaveValue(dados.categoria);
-    await expect(this.page.getByLabel('Editora')).toHaveValue(dados.editora);
-    await expect(this.page.getByLabel('ISBN')).toHaveValue(dados.isbn);
   }
 
   async salvar(): Promise<void> {

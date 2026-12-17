@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { criarDadosLivro } from './fixtures/livro-test-data';
+import { criarDadosLivro, valoresDaLinha } from './fixtures/livro-test-data';
 import { CadastroLivroPage } from './pages/cadastro-livro.page';
 import { ListaLivrosPage } from './pages/lista-livros.page';
 
@@ -12,7 +12,7 @@ test.describe('Catálogo de livros', () => {
     await cadastroLivro.cadastrar(dados);
 
     await expect(page).toHaveURL(/\/catalogo$/);
-    await listaLivros.esperarLivroNaLista(dados);
+    await expect(listaLivros.celulasDoLivro(dados.titulo)).toHaveText(valoresDaLinha(dados));
 
     await listaLivros.excluir(dados.titulo);
   });
@@ -28,8 +28,8 @@ test.describe('Catálogo de livros', () => {
     await cadastroLivro.cadastrar(segundoLivro);
     await expect(page).toHaveURL(/\/catalogo$/);
 
-    await listaLivros.esperarLivroNaLista(primeiroLivro);
-    await listaLivros.esperarLivroNaLista(segundoLivro);
+    await expect(listaLivros.celulasDoLivro(primeiroLivro.titulo)).toHaveText(valoresDaLinha(primeiroLivro));
+    await expect(listaLivros.celulasDoLivro(segundoLivro.titulo)).toHaveText(valoresDaLinha(segundoLivro));
 
     await listaLivros.excluir(primeiroLivro.titulo);
     await listaLivros.excluir(segundoLivro.titulo);
@@ -43,7 +43,11 @@ test.describe('Catálogo de livros', () => {
     await cadastroLivro.cadastrar(dados);
     await listaLivros.irParaEditar(dados.titulo);
 
-    await cadastroLivro.esperarFormularioCom(dados);
+    await expect(cadastroLivro.campos.titulo).toHaveValue(dados.titulo);
+    await expect(cadastroLivro.campos.autor).toHaveValue(dados.autor);
+    await expect(cadastroLivro.campos.categoria).toHaveValue(dados.categoria);
+    await expect(cadastroLivro.campos.editora).toHaveValue(dados.editora);
+    await expect(cadastroLivro.campos.isbn).toHaveValue(dados.isbn);
 
     await listaLivros.ir();
     await listaLivros.excluir(dados.titulo);
@@ -57,12 +61,11 @@ test.describe('Catálogo de livros', () => {
 
     await cadastroLivro.cadastrar(dados);
     await listaLivros.irParaEditar(dados.titulo);
-    await cadastroLivro.esperarFormularioCom(dados);
     await cadastroLivro.preencher(dadosAtualizados);
     await cadastroLivro.salvar();
 
     await expect(page).toHaveURL(/\/catalogo$/);
-    await listaLivros.esperarLivroNaLista(dadosAtualizados);
+    await expect(listaLivros.celulasDoLivro(dadosAtualizados.titulo)).toHaveText(valoresDaLinha(dadosAtualizados));
     await expect(listaLivros.linhaDoLivro(dados.titulo)).toHaveCount(0);
 
     await listaLivros.excluir(dadosAtualizados.titulo);
@@ -81,7 +84,7 @@ test.describe('Catálogo de livros', () => {
     await cadastroLivro.salvar();
 
     await expect(page).toHaveURL(/\/catalogo$/);
-    await listaLivros.esperarLivroNaLista(dadosAtualizados);
+    await expect(listaLivros.celulasDoLivro(dadosAtualizados.titulo)).toHaveText(valoresDaLinha(dadosAtualizados));
     await expect(listaLivros.linhaDoLivro(dados.titulo)).toHaveCount(0);
 
     await listaLivros.excluir(dadosAtualizados.titulo);
@@ -93,7 +96,7 @@ test.describe('Catálogo de livros', () => {
     const listaLivros = new ListaLivrosPage(page);
 
     await cadastroLivro.cadastrar(dados);
-    await listaLivros.esperarLivroNaLista(dados);
+    await expect(listaLivros.celulasDoLivro(dados.titulo)).toHaveText(valoresDaLinha(dados));
 
     await listaLivros.excluir(dados.titulo);
 
@@ -127,7 +130,7 @@ test.describe('Casos de erro conhecidos', () => {
     // A verificação de ausência precisa rodar na listagem: em /catalogo/novo
     // não há tabela, então toHaveCount(0) passaria sempre.
     await listaLivros.ir();
-    await listaLivros.esperarLivroNaLista(primeiroLivro);
+    await expect(listaLivros.celulasDoLivro(primeiroLivro.titulo)).toHaveText(valoresDaLinha(primeiroLivro));
     await expect(listaLivros.linhaDoLivro(segundoLivro.titulo)).toHaveCount(0);
 
     await listaLivros.excluir(primeiroLivro.titulo);

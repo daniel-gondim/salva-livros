@@ -1,5 +1,4 @@
-import { Locator, Page, expect } from '@playwright/test';
-import { DadosLivro } from '../fixtures/livro-test-data';
+import { Locator, Page } from '@playwright/test';
 
 export class ListaLivrosPage {
   constructor(private readonly page: Page) {}
@@ -20,15 +19,8 @@ export class ListaLivrosPage {
       .filter({ has: this.page.getByRole('cell', { name: titulo, exact: true }) });
   }
 
-  async esperarLivroNaLista(dados: DadosLivro): Promise<void> {
-    await expect(this.linhaDoLivro(dados.titulo).getByRole('cell')).toHaveText([
-      dados.titulo,
-      dados.autor,
-      dados.categoria,
-      dados.editora,
-      dados.isbn,
-      /Editar\s*Excluir/,
-    ]);
+  celulasDoLivro(titulo: string): Locator {
+    return this.linhaDoLivro(titulo).getByRole('cell');
   }
 
   async irParaEditar(titulo: string): Promise<void> {

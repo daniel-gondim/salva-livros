@@ -16,3 +16,8 @@ export function criarDadosLivro(sufixo = ''): DadosLivro {
     isbn: `isbn-e2e-${identificador}`,
   };
 }
+
+// Conteúdo esperado de cada célula da linha do livro na listagem, na ordem das colunas.
+export function valoresDaLinha(dados: DadosLivro): (string | RegExp)[] {
+  return [dados.titulo, dados.autor, dados.categoria, dados.editora, dados.isbn, /Editar\s*Excluir/];
+}

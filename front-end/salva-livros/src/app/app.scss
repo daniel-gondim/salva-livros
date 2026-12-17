@@ -1,15 +1,30 @@
+.conteudo {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
 .app-header {
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid #ddd;
+  background: var(--cor-superficie);
+  border-bottom: 1px solid var(--cor-borda);
+  margin-bottom: 1.5rem;
+
+  .conteudo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
 }
 
 .app-title {
   font-size: 1.25rem;
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: none;
-  color: inherit;
+  color: var(--cor-texto);
 }
 
 main {
-  padding: 1.5rem;
+  padding-bottom: 2rem;
 }

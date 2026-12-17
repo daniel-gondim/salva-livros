@@ -1,39 +1,62 @@
-<h2>Livros</h2>
+<h2>Meus livros</h2>
 
-<a routerLink="/catalogo/novo">Novo Livro</a>
+@if (mensagem()) {
+  <p class="mensagem mensagem-sucesso" role="status">{{ mensagem() }}</p>
+}
 
 @if (carregando()) {
-  <p>Carregando...</p>
+  <p class="aviso">Carregando...</p>
 } @else if (erro()) {
-  <p class="erro-geral">{{ erro() }}</p>
+  <p class="mensagem mensagem-erro" role="alert">{{ erro() }}</p>
 } @else if (livros().length === 0) {
-  <p>Nenhum livro cadastrado.</p>
+  <div class="vazio">
+    <p>Nenhum livro cadastrado ainda.</p>
+    <a class="botao botao-primario" routerLink="/catalogo/novo">Cadastrar o primeiro livro</a>
+  </div>
 } @else {
-  <table>
-    <thead>
-      <tr>
-        <th>Título</th>
-        <th>Autor</th>
-        <th>Categoria</th>
-        <th>Editora</th>
-        <th>ISBN</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (livro of livros(); track livro.id) {
+  <div class="busca">
+    <label for="busca">Buscar</label>
+    <input
+      id="busca"
+      type="search"
+      placeholder="Título, autor ou categoria"
+      [value]="termoBusca()"
+      (input)="termoBusca.set($any($event.target).value)"
+    />
+    <span class="contagem">{{ livrosFiltrados().length }} de {{ livros().length }}</span>
+  </div>
+
+  @if (livrosFiltrados().length === 0) {
+    <p class="aviso">Nenhum livro encontrado para "{{ termoBusca() }}".</p>
+  } @else {
+    <table>
+      <thead>
         <tr>
-          <td>{{ livro.titulo }}</td>
-          <td>{{ livro.autor }}</td>
-          <td>{{ livro.categoria }}</td>
-          <td>{{ livro.editora }}</td>
-          <td>{{ livro.isbn }}</td>
-          <td class="acoes">
-            <a [routerLink]="['/catalogo', livro.id, 'editar']">Editar</a>
-            <button type="button" (click)="excluir(livro)">Excluir</button>
-          </td>
+          <th>Título</th>
+          <th>Autor</th>
+          <th>Categoria</th>
+          <th>Editora</th>
+          <th>ISBN</th>
+          <th><span class="visualmente-oculto">Ações</span></th>
         </tr>
-      }
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        @for (livro of livrosFiltrados(); track livro.id) {
+          <tr>
+            <td data-label="Título" class="titulo">{{ livro.titulo }}</td>
+            <td data-label="Autor">{{ livro.autor }}</td>
+            <td data-label="Categoria">{{ livro.categoria }}</td>
+            <td data-label="Editora">{{ livro.editora }}</td>
+            <td data-label="ISBN">{{ livro.isbn }}</td>
+            <td>
+              <div class="acoes">
+                <a class="botao botao-pequeno" [routerLink]="['/catalogo', livro.id, 'editar']">Editar</a>
+                <button type="button" class="botao botao-pequeno botao-perigo" (click)="excluir(livro)">Excluir</button>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
 }

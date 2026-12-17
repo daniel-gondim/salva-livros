@@ -1,50 +1,56 @@
-<h2>{{ modoEdicao ? 'Editar Livro' : 'Novo Livro' }}</h2>
+<h2>{{ modoEdicao ? 'Editar livro' : 'Novo livro' }}</h2>
 
 @if (carregando()) {
-  <p>Carregando...</p>
+  <p class="aviso">Carregando...</p>
 } @else {
   @if (erro()) {
-    <p class="erro-geral">{{ erro() }}</p>
+    <p class="mensagem mensagem-erro" role="alert">{{ erro() }}</p>
   }
 
-  <form [formGroup]="form" (ngSubmit)="onSubmit()">
+  <form class="cartao" [formGroup]="form" (ngSubmit)="onSubmit()">
+    <p class="legenda">Campos com <span class="obrigatorio">*</span> são obrigatórios.</p>
+
     <div class="campo">
-      <label for="titulo">Título</label>
-      <input id="titulo" type="text" formControlName="titulo" />
+      <label for="titulo">Título <span class="obrigatorio" aria-hidden="true">*</span></label>
+      <input id="titulo" type="text" formControlName="titulo" aria-required="true" />
       @if (form.controls.titulo.invalid && form.controls.titulo.touched) {
-        <span class="erro-campo">Título é obrigatório.</span>
+        <span class="erro-campo">Informe o título.</span>
       }
     </div>
 
     <div class="campo">
-      <label for="autor">Autor</label>
-      <input id="autor" type="text" formControlName="autor" />
+      <label for="autor">Autor <span class="obrigatorio" aria-hidden="true">*</span></label>
+      <input id="autor" type="text" formControlName="autor" aria-required="true" />
       @if (form.controls.autor.invalid && form.controls.autor.touched) {
-        <span class="erro-campo">Autor é obrigatório.</span>
+        <span class="erro-campo">Informe o autor.</span>
       }
     </div>
 
     <div class="campo">
-      <label for="categoria">Categoria</label>
-      <input id="categoria" type="text" formControlName="categoria" />
+      <label for="categoria">Categoria <span class="obrigatorio" aria-hidden="true">*</span></label>
+      <input id="categoria" type="text" formControlName="categoria" aria-required="true" />
       @if (form.controls.categoria.invalid && form.controls.categoria.touched) {
-        <span class="erro-campo">Categoria é obrigatória.</span>
+        <span class="erro-campo">Informe a categoria.</span>
       }
     </div>
 
-    <div class="campo">
-      <label for="editora">Editora</label>
-      <input id="editora" type="text" formControlName="editora" />
-    </div>
+    <div class="linha">
+      <div class="campo">
+        <label for="editora">Editora</label>
+        <input id="editora" type="text" formControlName="editora" />
+      </div>
 
-    <div class="campo">
-      <label for="isbn">ISBN</label>
-      <input id="isbn" type="text" formControlName="isbn" />
+      <div class="campo">
+        <label for="isbn">ISBN</label>
+        <input id="isbn" type="text" formControlName="isbn" />
+      </div>
     </div>
 
     <div class="acoes">
-      <button type="submit" [disabled]="salvando()">Salvar</button>
-      <a routerLink="/catalogo">Cancelar</a>
+      <button type="submit" class="botao botao-primario" [disabled]="salvando()">
+        {{ salvando() ? 'Salvando...' : 'Salvar' }}
+      </button>
+      <a class="botao" routerLink="/catalogo">Cancelar</a>
     </div>
   </form>
 }

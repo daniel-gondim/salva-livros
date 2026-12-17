@@ -69,7 +69,10 @@ export class CadastroLivro implements OnInit {
         : this.livroService.atualizar(this.livroId, livroRequest);
 
     operacao.subscribe({
-      next: () => this.router.navigate(['/catalogo']),
+      next: () =>
+        this.router.navigate(['/catalogo'], {
+          state: { mensagem: this.modoEdicao ? 'Livro atualizado.' : 'Livro cadastrado.' },
+        }),
       error: () => {
         this.erro.set('Não foi possível salvar. Verifique os campos obrigatórios.');
         this.salvando.set(false);

@@ -1,1 +1,117 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  --cor-fundo: #f6f5f2;
+  --cor-superficie: #ffffff;
+  --cor-texto: #1f2328;
+  --cor-texto-suave: #5b6370;
+  --cor-borda: #dcdad5;
+  --cor-primaria: #2f5d50;
+  --cor-primaria-escura: #234639;
+  --cor-perigo: #b42318;
+  --cor-sucesso-fundo: #e6f4ea;
+  --cor-sucesso-texto: #1e5631;
+  --raio: 8px;
+  --sombra: 0 1px 3px rgb(0 0 0 / 8%);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--cor-texto);
+  background: var(--cor-fundo);
+}
+
+h2 {
+  margin: 0 0 1rem;
+  font-size: 1.5rem;
+}
+
+a {
+  color: var(--cor-primaria);
+}
+
+input {
+  font: inherit;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  color: inherit;
+
+  &:focus {
+    outline: 2px solid var(--cor-primaria);
+    outline-offset: 1px;
+    border-color: var(--cor-primaria);
+  }
+}
+
+// Botões e links com cara de botão compartilham o mesmo visual.
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 1rem;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--cor-fundo);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.botao-primario {
+  background: var(--cor-primaria);
+  border-color: var(--cor-primaria);
+  color: #fff;
+
+  &:hover {
+    background: var(--cor-primaria-escura);
+  }
+}
+
+.botao-perigo {
+  color: var(--cor-perigo);
+
+  &:hover {
+    background: #fdecea;
+  }
+}
+
+.botao-pequeno {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.9rem;
+}
+
+.mensagem {
+  padding: 0.75rem 1rem;
+  border-radius: var(--raio);
+  margin-bottom: 1rem;
+}
+
+.mensagem-erro {
+  background: #fdecea;
+  color: var(--cor-perigo);
+}
+
+.mensagem-sucesso {
+  background: var(--cor-sucesso-fundo);
+  color: var(--cor-sucesso-texto);
+}

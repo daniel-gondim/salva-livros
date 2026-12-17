@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Livro } from '../models/livro.model';
 import { LivroService } from '../services/livro.service';
@@ -15,9 +15,30 @@ export class ListaLivros implements OnInit {
   protected readonly livros = signal<Livro[]>([]);
   protected readonly carregando = signal(false);
   protected readonly erro = signal<string | null>(null);
+  protected readonly mensagem = signal<string | null>(null);
+  protected readonly termoBusca = signal('');
+
+  protected readonly livrosFiltrados = computed(() => {
+    const termo = this.normalizar(this.termoBusca().trim());
+    if (!termo) {
+      return this.livros();
+    }
+    return this.livros().filter((livro) =>
+      [livro.titulo, livro.autor, livro.categoria].some((campo) =>
+        this.normalizar(campo).includes(termo),
+      ),
+    );
+  });
 
   ngOnInit(): void {
+    // Mensagem enviada pelo formulário ao voltar para a lista (ex.: "Livro cadastrado.").
+    this.mensagem.set(history.state?.mensagem ?? null);
     this.carregarLivros();
+  }
+
+  // Ignora maiúsculas e acentos na busca: "historia" encontra "História".
+  private normalizar(texto: string): string {
+    return texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
   }
 
   private carregarLivros(): void {
@@ -41,7 +62,10 @@ export class ListaLivros implements OnInit {
     }
 
     this.livroService.excluir(livro.id).subscribe({
-      next: () => this.livros.update((livros) => livros.filter((l) => l.id !== livro.id)),
+      next: () => {
+        this.livros.update((livros) => livros.filter((l) => l.id !== livro.id));
+        this.mensagem.set(`"${livro.titulo}" foi excluído.`);
+      },
       error: () => this.erro.set('Erro ao excluir o livro.'),
     });
   }

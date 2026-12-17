@@ -1,21 +1,138 @@
+.aviso {
+  color: var(--cor-texto-suave);
+}
+
+.vazio {
+  padding: 2.5rem 1rem;
+  text-align: center;
+  background: var(--cor-superficie);
+  border: 1px dashed var(--cor-borda);
+  border-radius: var(--raio);
+
+  p {
+    margin: 0 0 1rem;
+    color: var(--cor-texto-suave);
+  }
+}
+
+.busca {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+
+  label {
+    font-weight: 600;
+  }
+
+  input {
+    flex: 1;
+    max-width: 24rem;
+  }
+}
+
+.contagem {
+  color: var(--cor-texto-suave);
+  font-size: 0.9rem;
+}
+
 table {
-  border-collapse: collapse;
   width: 100%;
-  margin-top: 1rem;
+  border-collapse: collapse;
+  background: var(--cor-superficie);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+  overflow: hidden;
 }
 
 th,
 td {
   text-align: left;
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid #ddd;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--cor-borda);
+}
+
+th {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--cor-texto-suave);
+  background: var(--cor-fundo);
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+tbody tr:hover {
+  background: #faf9f7;
+}
+
+.titulo {
+  font-weight: 600;
 }
 
 .acoes {
   display: flex;
-  gap: 0.75rem;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  white-space: nowrap;
 }
 
-.erro-geral {
-  color: #b00020;
+.visualmente-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// No celular, cada livro vira um cartão com o nome do campo ao lado do valor.
+@media (max-width: 40rem) {
+  table,
+  tbody,
+  tr,
+  td {
+    display: block;
+  }
+
+  thead {
+    display: none;
+  }
+
+  table {
+    background: none;
+    box-shadow: none;
+  }
+
+  tr {
+    margin-bottom: 0.75rem;
+    background: var(--cor-superficie);
+    border-radius: var(--raio);
+    box-shadow: var(--sombra);
+  }
+
+  td {
+    border-bottom: none;
+    padding: 0.3rem 0.9rem;
+
+    &[data-label]::before {
+      content: attr(data-label) ': ';
+      font-weight: 600;
+      color: var(--cor-texto-suave);
+    }
+  }
+
+  td:last-child {
+    padding-bottom: 0.75rem;
+  }
+
+  .acoes {
+    justify-content: flex-start;
+  }
+
+  .busca {
+    flex-wrap: wrap;
+  }
 }

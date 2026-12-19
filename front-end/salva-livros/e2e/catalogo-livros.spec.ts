@@ -32,12 +32,14 @@ test.describe('Autenticação', () => {
   });
 
   test('deve manter a sessão ao recarregar a página', async ({ page }) => {
-    await new LoginPage(page).entrar(usuarioDeTeste());
+    const credenciais = usuarioDeTeste();
+    await new LoginPage(page).entrar(credenciais);
     await expect(page).toHaveURL(/\/catalogo$/);
 
     await page.reload();
 
     await expect(page).toHaveURL(/\/catalogo$/);
+    await expect(new CabecalhoPage(page).usuarioLogado(credenciais.login)).toBeVisible();
   });
 
   test('deve voltar ao login ao sair e bloquear o catálogo', async ({ page }) => {

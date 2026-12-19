@@ -7,6 +7,7 @@ import com.salvalivros.backend.model.Usuario;
 import com.salvalivros.backend.repository.LivroRepository;
 import com.salvalivros.backend.repository.UsuarioRepository;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -65,49 +66,60 @@ class LivroServiceTest {
     @Test
     void deveCriarLivroQuandoDadosValidos() {
         LivroRequest livroRequest = criaLivroRequest();
-        Livro livro = criaLivro();
         Usuario maria = new Usuario();
         maria.setLogin(LOGIN);
         when(usuarioRepository.findByLogin(LOGIN)).thenReturn(Optional.of(maria));
-        when(livroRepository.save(any())).thenReturn(livro);
+        // Devolve o que recebeu: a resposta passa a refletir o livro que o service montou.
+        when(livroRepository.save(any())).thenAnswer(invocacao -> invocacao.getArgument(0));
+
         LivroResponse livroResponse = livroService.salvarLivro(livroRequest, LOGIN);
 
-        assertEquals(livroResponse.getTitulo(), livroRequest.getTitulo());
-        assertEquals(livroResponse.getAutor(), livroRequest.getAutor());
-        assertEquals(livroResponse.getCategoria(), livroRequest.getCategoria());
-        assertEquals(livroResponse.getEditora(), livroRequest.getEditora());
-        assertEquals(livroResponse.getIsbn(), livroRequest.getIsbn());
+        ArgumentCaptor<Livro> livroSalvo = ArgumentCaptor.forClass(Livro.class);
+        verify(livroRepository).save(livroSalvo.capture());
+        assertEquals(livroRequest.getTitulo(), livroSalvo.getValue().getTitulo());
+        assertEquals(livroRequest.getAutor(), livroSalvo.getValue().getAutor());
+        assertEquals(livroRequest.getCategoria(), livroSalvo.getValue().getCategoria());
+        assertEquals(livroRequest.getEditora(), livroSalvo.getValue().getEditora());
+        assertEquals(livroRequest.getIsbn(), livroSalvo.getValue().getIsbn());
+        assertSame(maria, livroSalvo.getValue().getUsuario());
+
+        assertEquals(livroRequest.getTitulo(), livroResponse.getTitulo());
+        assertEquals(livroRequest.getAutor(), livroResponse.getAutor());
+        assertEquals(livroRequest.getCategoria(), livroResponse.getCategoria());
+        assertEquals(livroRequest.getEditora(), livroResponse.getEditora());
+        assertEquals(livroRequest.getIsbn(), livroResponse.getIsbn());
     }
 
     @Test
     void deveObterTodosOsLivros() {
-        Livro livro = criaLivro();
-        Livro livro2 = criaLivro();
-        List<Livro> listaLivros = new ArrayList<>();
-        listaLivros.add(livro);
-        listaLivros.add(livro2);
-        when(livroRepository.findByUsuarioLogin(LOGIN)).thenReturn(listaLivros);
+        Livro primeiro = criaLivro();
+        primeiro.setTitulo("Dom Casmurro");
+        primeiro.setIsbn("1111111111111");
+        Livro segundo = criaLivro();
+        segundo.setTitulo("Memórias Póstumas");
+        segundo.setIsbn("2222222222222");
+        when(livroRepository.findByUsuarioLogin(LOGIN)).thenReturn(List.of(primeiro, segundo));
+
         List<LivroResponse> listaLivrosResponse = livroService.obterTodasOsLivros(LOGIN);
 
-        assertEquals(2, listaLivrosResponse.size());
-        assertEquals(listaLivrosResponse.get(0).getTitulo(), livro.getTitulo());
-        assertEquals(listaLivrosResponse.get(1).getTitulo(), livro2.getTitulo());
-        assertEquals(listaLivrosResponse.get(0).getIsbn(), livro.getIsbn());
-        assertEquals(listaLivrosResponse.get(1).getIsbn(), livro2.getIsbn());
+        assertEquals(List.of("Dom Casmurro", "Memórias Póstumas"),
+                listaLivrosResponse.stream().map(LivroResponse::getTitulo).toList());
+        assertEquals(List.of("1111111111111", "2222222222222"),
+                listaLivrosResponse.stream().map(LivroResponse::getIsbn).toList());
     }
 
     @Test
     void deveObterLivroPorIdQuandoExistir() {
-        LivroRequest livroRequest = criaLivroRequest();
         Livro livro = criaLivro();
-        Optional<Livro> livroEncontrado = Optional.of(livro);
-        when(livroRepository.findByIdAndUsuarioLogin(any(), eq(LOGIN))).thenReturn(livroEncontrado);
+        when(livroRepository.findByIdAndUsuarioLogin(50L, LOGIN)).thenReturn(Optional.of(livro));
+
         LivroResponse livroResponse = livroService.obterLivroPorId(50L, LOGIN);
 
-        assertEquals(livroResponse.getTitulo(), livroRequest.getTitulo());
-        assertEquals(livroResponse.getAutor(), livroRequest.getAutor());
-        assertEquals(livroResponse.getCategoria(), livroRequest.getCategoria());
-        assertEquals(livroResponse.getEditora(), livroRequest.getEditora());
+        assertEquals(livro.getTitulo(), livroResponse.getTitulo());
+        assertEquals(livro.getAutor(), livroResponse.getAutor());
+        assertEquals(livro.getCategoria(), livroResponse.getCategoria());
+        assertEquals(livro.getEditora(), livroResponse.getEditora());
+        assertEquals(livro.getIsbn(), livroResponse.getIsbn());
     }
 
     @Test
@@ -134,30 +146,51 @@ class LivroServiceTest {
 
     @Test
     void deveDeletarLivroQuandoExistir() {
-        LivroRequest livroRequest = criaLivroRequest();
         Livro livro = criaLivro();
-        Optional<Livro> livroEncontrado = Optional.of(livro);
+        when(livroRepository.findByIdAndUsuarioLogin(50L, LOGIN)).thenReturn(Optional.of(livro));
 
-        when(livroRepository.findByIdAndUsuarioLogin(any(), eq(LOGIN))).thenReturn(livroEncontrado);
         LivroResponse livroResponse = livroService.deletarLivro(50L, LOGIN);
-        assertEquals(livroResponse.getTitulo(), livroRequest.getTitulo());
+
+        verify(livroRepository).delete(livro);
+        assertEquals(livro.getTitulo(), livroResponse.getTitulo());
+        assertEquals(livro.getIsbn(), livroResponse.getIsbn());
     }
 
     @Test
     void deveAtualizarLivroQuandoExistir() {
-        Livro livro = criaLivro();
-        Optional<Livro> livroEncontrado = Optional.of(livro);
+        Usuario maria = new Usuario();
+        maria.setLogin(LOGIN);
+        Livro existente = criaLivro();
+        existente.setId(80L);
+        existente.setUsuario(maria);
+        when(livroRepository.findByIdAndUsuarioLogin(80L, LOGIN)).thenReturn(Optional.of(existente));
+        when(livroRepository.save(any())).thenAnswer(invocacao -> invocacao.getArgument(0));
 
-        when(livroRepository.findByIdAndUsuarioLogin(any(), eq(LOGIN))).thenReturn(livroEncontrado);
-        LivroRequest livroRequestAtualizado = criaLivroRequest();
-        Livro livroAtualizado = criaLivro();
-        when(livroRepository.save(any())).thenReturn(livroAtualizado);
+        // Todos os valores diferem dos do livro existente.
+        LivroRequest novosDados = new LivroRequest();
+        novosDados.setTitulo("Memórias Póstumas");
+        novosDados.setAutor("Machado de Assis");
+        novosDados.setCategoria("Clássico");
+        novosDados.setEditora("Editora Nova");
+        novosDados.setIsbn("9999999999999");
 
-        LivroResponse livroResponseAtualizado = livroService.atualizarLivro(80L, livroRequestAtualizado, LOGIN);
-        assertEquals(livroResponseAtualizado.getTitulo(), livroRequestAtualizado.getTitulo());
-        assertEquals(livroResponseAtualizado.getAutor(), livroRequestAtualizado.getAutor());
-        assertEquals(livroResponseAtualizado.getCategoria(), livroRequestAtualizado.getCategoria());
-        assertEquals(livroResponseAtualizado.getEditora(), livroRequestAtualizado.getEditora());
+        LivroResponse livroResponse = livroService.atualizarLivro(80L, novosDados, LOGIN);
+
+        ArgumentCaptor<Livro> livroSalvo = ArgumentCaptor.forClass(Livro.class);
+        verify(livroRepository).save(livroSalvo.capture());
+        assertEquals(80L, livroSalvo.getValue().getId());
+        assertSame(maria, livroSalvo.getValue().getUsuario());
+        assertEquals("Memórias Póstumas", livroSalvo.getValue().getTitulo());
+        assertEquals("Machado de Assis", livroSalvo.getValue().getAutor());
+        assertEquals("Clássico", livroSalvo.getValue().getCategoria());
+        assertEquals("Editora Nova", livroSalvo.getValue().getEditora());
+        assertEquals("9999999999999", livroSalvo.getValue().getIsbn());
+
+        assertEquals("Memórias Póstumas", livroResponse.getTitulo());
+        assertEquals("Machado de Assis", livroResponse.getAutor());
+        assertEquals("Clássico", livroResponse.getCategoria());
+        assertEquals("Editora Nova", livroResponse.getEditora());
+        assertEquals("9999999999999", livroResponse.getIsbn());
     }
 
     @Test

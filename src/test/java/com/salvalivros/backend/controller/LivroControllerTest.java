@@ -1,9 +1,11 @@
 package com.salvalivros.backend.controller;
 
+import com.salvalivros.backend.dto.LivroRequest;
 import com.salvalivros.backend.dto.LivroResponse;
 import com.salvalivros.backend.security.SecurityConfig;
 import com.salvalivros.backend.service.LivroService;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.HttpStatus;
@@ -18,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -49,22 +52,48 @@ class LivroControllerTest {
         return livroResponse;
     }
 
+    private LivroResponse criaLivroResponse(Long id, String titulo, String isbn) {
+        LivroResponse livroResponse = criaLivroResponse();
+        livroResponse.setId(id);
+        livroResponse.setTitulo(titulo);
+        livroResponse.setIsbn(isbn);
+        return livroResponse;
+    }
+
+    // O corpo JSON enviado nos testes de criação e atualização.
+    private static final String CORPO_JSON = """
+            {
+              "titulo": "Dom Casmurro",
+              "autor": "Machado de Assis",
+              "categoria": "Romance",
+              "editora": "Editora X",
+              "isbn": "1234567890"
+            }""";
+
+    private void confereCorpoRecebido(LivroRequest recebido) {
+        assertEquals("Dom Casmurro", recebido.getTitulo());
+        assertEquals("Machado de Assis", recebido.getAutor());
+        assertEquals("Romance", recebido.getCategoria());
+        assertEquals("Editora X", recebido.getEditora());
+        assertEquals("1234567890", recebido.getIsbn());
+    }
+
 
     @Test
     void deveCriarLivroQuandoDadosValidos() throws Exception {
-        LivroResponse livroResponse = criaLivroResponse();
+        when(livroService.salvarLivro(any(), eq("maria"))).thenReturn(criaLivroResponse());
 
-        when(livroService.salvarLivro(any(), eq("maria"))).thenReturn(livroResponse);
-        mockMvc.perform(post("/livros").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
-                        {
-                          "titulo": "Dom Casmurro",
-                          "autor": "Machado de Assis",
-                          "categoria": "Romance",
-                          "editora": "Editora X",
-                          "isbn": "1234567890"
-                        }"""))
+        mockMvc.perform(post("/livros").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(CORPO_JSON))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.titulo").value("Dom Casmurro"));
+                .andExpect(jsonPath("$.titulo").value("Dom Casmurro"))
+                .andExpect(jsonPath("$.autor").value("Machado de Assis"))
+                .andExpect(jsonPath("$.categoria").value("Romance"))
+                .andExpect(jsonPath("$.editora").value("Editora X"))
+                .andExpect(jsonPath("$.isbn").value("1234567890"));
+
+        ArgumentCaptor<LivroRequest> recebido = ArgumentCaptor.forClass(LivroRequest.class);
+        verify(livroService).salvarLivro(recebido.capture(), eq("maria"));
+        confereCorpoRecebido(recebido.getValue());
     }
 
     @Test
@@ -82,12 +111,17 @@ class LivroControllerTest {
 
     @Test
     void deveRetornarLivroQuandoIdForValido() throws Exception {
-        LivroResponse livroResponse = criaLivroResponse();
+        when(livroService.obterLivroPorId(any(), eq("maria"))).thenReturn(criaLivroResponse());
 
-        when(livroService.obterLivroPorId(any(), eq("maria"))).thenReturn(livroResponse);
         mockMvc.perform(get("/livros/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.autor").value("Machado de Assis"));
+                .andExpect(jsonPath("$.titulo").value("Dom Casmurro"))
+                .andExpect(jsonPath("$.autor").value("Machado de Assis"))
+                .andExpect(jsonPath("$.categoria").value("Romance"))
+                .andExpect(jsonPath("$.editora").value("Editora X"))
+                .andExpect(jsonPath("$.isbn").value("1234567890"));
+
+        verify(livroService).obterLivroPorId(1L, "maria");
     }
 
     @Test
@@ -99,17 +133,17 @@ class LivroControllerTest {
 
     @Test
     void deveAtualizarLivroQuandoDadosValidos() throws Exception {
-        LivroResponse livroResponse = criaLivroResponse();
-        when(livroService.atualizarLivro(any(), any(), eq("maria"))).thenReturn(livroResponse);
-        mockMvc.perform(put("/livros/1").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
-                        {
-                          "titulo": "Dom Casmurro",
-                          "autor": "Machado de Assis",
-                          "categoria": "Romance",
-                          "editora": "Editora X",
-                          "isbn": "1234567890"
-                        }"""))
-                .andExpect(status().isOk());
+        when(livroService.atualizarLivro(any(), any(), eq("maria"))).thenReturn(criaLivroResponse());
+
+        mockMvc.perform(put("/livros/1").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(CORPO_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.titulo").value("Dom Casmurro"))
+                .andExpect(jsonPath("$.autor").value("Machado de Assis"))
+                .andExpect(jsonPath("$.isbn").value("1234567890"));
+
+        ArgumentCaptor<LivroRequest> recebido = ArgumentCaptor.forClass(LivroRequest.class);
+        verify(livroService).atualizarLivro(eq(1L), recebido.capture(), eq("maria"));
+        confereCorpoRecebido(recebido.getValue());
     }
 
     @Test
@@ -128,10 +162,14 @@ class LivroControllerTest {
 
     @Test
     void deveDeletarLivroExistente() throws Exception {
-        LivroResponse livroResponse = criaLivroResponse();
-        when(livroService.deletarLivro(any(), eq("maria"))).thenReturn(livroResponse);
+        when(livroService.deletarLivro(any(), eq("maria"))).thenReturn(criaLivroResponse());
+
         mockMvc.perform(delete("/livros/1").with(csrf()))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.titulo").value("Dom Casmurro"))
+                .andExpect(jsonPath("$.isbn").value("1234567890"));
+
+        verify(livroService).deletarLivro(1L, "maria");
     }
 
     @Test
@@ -143,10 +181,20 @@ class LivroControllerTest {
 
     @Test
     void deveListarApenasOsLivrosDoUsuarioLogado() throws Exception {
-        when(livroService.obterTodasOsLivros("maria")).thenReturn(List.of(criaLivroResponse()));
+        when(livroService.obterTodasOsLivros("maria")).thenReturn(List.of(
+                criaLivroResponse(1L, "Dom Casmurro", "1111111111111"),
+                criaLivroResponse(2L, "Memórias Póstumas", "2222222222222")));
+
         mockMvc.perform(get("/livros"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].titulo").value("Dom Casmurro"));
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].titulo").value("Dom Casmurro"))
+                .andExpect(jsonPath("$[0].isbn").value("1111111111111"))
+                .andExpect(jsonPath("$[1].id").value(2))
+                .andExpect(jsonPath("$[1].titulo").value("Memórias Póstumas"))
+                .andExpect(jsonPath("$[1].isbn").value("2222222222222"));
+
         verify(livroService).obterTodasOsLivros("maria");
     }
 

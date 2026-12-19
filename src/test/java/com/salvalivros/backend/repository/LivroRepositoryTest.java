@@ -9,6 +9,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -61,7 +63,14 @@ class LivroRepositoryTest {
     void deveSalvarLivro() {
         Livro livro = criaLivro();
         livroRepository.save(livro);
+
         assertNotNull(livro.getId());
+        Livro salvo = livroRepository.findByIdAndUsuarioLogin(livro.getId(), "maria").orElseThrow();
+        assertEquals(TITULO_PADRAO, salvo.getTitulo());
+        assertEquals(AUTOR_PADRAO, salvo.getAutor());
+        assertEquals("Categoria Teste", salvo.getCategoria());
+        assertEquals("Editora Teste", salvo.getEditora());
+        assertEquals(livro.getIsbn(), salvo.getIsbn());
     }
 
     @Test
@@ -75,18 +84,24 @@ class LivroRepositoryTest {
 
     @Test
     void deveListarTodosOsLivros() {
-        livroRepository.deleteAll();
         Livro livro1 = criaLivro();
+        livro1.setTitulo("Livro A");
         Livro livro2 = criaLivro();
+        livro2.setTitulo("Livro B");
         Livro livro3 = criaLivro();
+        livro3.setTitulo("Livro C");
         livroRepository.save(livro1);
         livroRepository.save(livro2);
         livroRepository.save(livro3);
-        assertEquals(3, livroRepository.count());
+
         List<Livro> listaLivros = livroRepository.findAll();
-        assertEquals(AUTOR_PADRAO, listaLivros.get(0).getAutor());
-        assertEquals("Categoria Teste", listaLivros.get(1).getCategoria());
-        assertEquals(TITULO_PADRAO, listaLivros.get(2).getTitulo());
+
+        assertEquals(3, listaLivros.size());
+        // A ordem do findAll não é garantida, então compara os conjuntos.
+        assertEquals(Set.of("Livro A", "Livro B", "Livro C"),
+                listaLivros.stream().map(Livro::getTitulo).collect(Collectors.toSet()));
+        assertEquals(Set.of(livro1.getIsbn(), livro2.getIsbn(), livro3.getIsbn()),
+                listaLivros.stream().map(Livro::getIsbn).collect(Collectors.toSet()));
     }
 
     @Test
@@ -145,6 +160,11 @@ class LivroRepositoryTest {
         livroRepository.save(livroDeJoao);
 
         assertEquals(2, livroRepository.count());
+        // Cada um enxerga o seu livro, e os dois têm o mesmo ISBN.
+        Livro daMaria = livroRepository.findByIdAndUsuarioLogin(livroDeMaria.getId(), "maria").orElseThrow();
+        Livro doJoao = livroRepository.findByIdAndUsuarioLogin(livroDeJoao.getId(), "joao").orElseThrow();
+        assertEquals(livroDeMaria.getIsbn(), daMaria.getIsbn());
+        assertEquals(livroDeMaria.getIsbn(), doJoao.getIsbn());
     }
 
     @Test

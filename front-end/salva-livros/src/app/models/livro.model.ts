@@ -3,7 +3,8 @@ export interface LivroRequest {
   autor: string;
   categoria: string;
   editora?: string;
-  isbn?: string;
+  // Livro sem ISBN volta da API como null; no envio, "" também vale como "sem ISBN".
+  isbn?: string | null;
 }
 
 export interface Livro extends LivroRequest {

@@ -32,7 +32,7 @@ public class Livro {
     @Column(nullable = false)
     private String editora;
 
-    @NotNull
+    // Opcional: livro sem ISBN guarda null, e o banco não trata nulos como repetidos na regra de unicidade.
     private String isbn;
 
     @CreationTimestamp

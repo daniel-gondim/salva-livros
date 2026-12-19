@@ -34,13 +34,13 @@ A busca por título, autor ou categoria ainda não está disponível.
 | `POST` | `/auth/login` | Entra com `login` e `senha` | `200 OK`, `400 Bad Request`, `401 Unauthorized` |
 | `POST` | `/auth/logout` | Encerra a sessão | `200 OK` |
 | `GET` | `/auth/eu` | Mostra o usuário logado | `200 OK`, `401 Unauthorized` |
-| `POST` | `/livros` | Cadastra um livro | `201 Created`, `400 Bad Request`, `401 Unauthorized` |
+| `POST` | `/livros` | Cadastra um livro | `201 Created`, `400 Bad Request`, `401 Unauthorized`, `409 Conflict` |
 | `GET` | `/livros` | Lista os livros | `200 OK`, `401 Unauthorized` |
 | `GET` | `/livros/{id}` | Consulta um livro pelo ID | `200 OK`, `401 Unauthorized`, `404 Not Found` |
-| `PUT` | `/livros/{id}` | Atualiza os dados de um livro | `200 OK`, `400 Bad Request`, `401 Unauthorized`, `404 Not Found` |
+| `PUT` | `/livros/{id}` | Atualiza os dados de um livro | `200 OK`, `400 Bad Request`, `401 Unauthorized`, `404 Not Found`, `409 Conflict` |
 | `DELETE` | `/livros/{id}` | Exclui um livro | `200 OK`, `401 Unauthorized`, `404 Not Found` |
 
-Todas as rotas de `/livros` exigem login (sessão por cookie) e trabalham só com os livros do usuário logado: o livro de outro usuário responde `404`. O mesmo ISBN pode existir em usuários diferentes, mas não duas vezes no mesmo usuário. Os pedidos que alteram dados (`POST`, `PUT`, `DELETE`) também precisam do token CSRF, enviado no cabeçalho `X-XSRF-TOKEN` com o valor do cookie `XSRF-TOKEN` (o frontend Angular faz isso sozinho).
+Todas as rotas de `/livros` exigem login (sessão por cookie) e trabalham só com os livros do usuário logado: o livro de outro usuário responde `404`. O mesmo ISBN pode existir em usuários diferentes, mas não duas vezes no mesmo usuário: repeti-lo no cadastro ou na edição responde `409 Conflict`. ISBN omitido ou em branco significa "sem ISBN" (guardado como nulo), e um usuário pode ter quantos livros sem ISBN quiser. Os pedidos que alteram dados (`POST`, `PUT`, `DELETE`) também precisam do token CSRF, enviado no cabeçalho `X-XSRF-TOKEN` com o valor do cookie `XSRF-TOKEN` (o frontend Angular faz isso sozinho).
 
 Nos pedidos de criação e atualização, `titulo`, `autor` e `categoria` são obrigatórios. O `PUT` representa uma atualização completa e exige esses campos mesmo quando apenas outro dado foi alterado. `editora` e `isbn` são opcionais.
 
@@ -107,6 +107,8 @@ unset NOVA_SENHA
 O comando recusa login repetido ou em branco e senha fora desse tamanho.
 
 **Se o banco já existia antes da autenticação**, rode uma vez, com o backend parado, o script [`docs/migracao-autenticacao.sql`](docs/migracao-autenticacao.sql). Ele **apaga todos os livros** (cada livro passa a exigir um dono) e remove a antiga regra de ISBN único no sistema todo.
+
+**Se o banco existia antes do ISBN opcional**, rode também, uma vez e com o backend parado, [`docs/migracao-isbn-opcional.sql`](docs/migracao-isbn-opcional.sql): ele torna a coluna `isbn` opcional e converte os ISBNs vazios em nulos. Esse não apaga nada.
 
 ## Experimentar a API
 
@@ -182,7 +184,7 @@ export E2E_LOGIN_2=teste2 E2E_SENHA_2=...
 cd front-end/salva-livros && npm run test:e2e
 ```
 
-Ao fim da execução, a suíte apaga dessas contas os livros que criou (os de ISBN com prefixo `isbn-e2e-`). Use contas só para testes e, de preferência, um backend apontando para um banco de teste.
+Ao fim da execução, a suíte apaga dessas contas os livros que criou (os de ISBN com prefixo `isbn-e2e-` ou de título começado por `Livro E2E `). Se o backend não estiver em `http://localhost:8080`, informe o endereço em `E2E_API_URL` para essa limpeza. Use contas só para testes e, de preferência, um backend apontando para um banco de teste.
 
 ## Problemas comuns
 

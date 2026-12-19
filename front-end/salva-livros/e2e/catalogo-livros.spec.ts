@@ -190,19 +190,13 @@ test.describe('Livros por usuário', () => {
   });
 });
 
-test.describe('Casos de erro conhecidos', () => {
+test.describe('Erros de cadastro', () => {
   test.beforeEach(async ({ page }) => {
     await new LoginPage(page).entrar(usuarioDeTeste());
     await expect(page).toHaveURL(/\/catalogo$/);
   });
 
-  // https://github.com/daniel-gondim/salva-livros/issues/1
-  // O backend não trata a violação da constraint única de ISBN (por usuário): o segundo
-  // cadastro estoura 500 e a tela só mostra a mensagem genérica de erro,
-  // sem indicar que o problema é o ISBN duplicado. Este teste documenta o
-  // comportamento atual (defeituoso) e deve ser atualizado quando a
-  // issue #1 for corrigida.
-  test('deve exibir apenas um erro genérico ao cadastrar isbn duplicado', async ({ page }) => {
+  test('deve avisar que o ISBN já existe ao cadastrar um ISBN duplicado', async ({ page }) => {
     const primeiroLivro = criarDadosLivro();
     const segundoLivro = criarDadosLivro('-duplicado');
     segundoLivro.isbn = primeiroLivro.isbn;
@@ -216,12 +210,49 @@ test.describe('Casos de erro conhecidos', () => {
     await cadastroLivro.cadastrar(segundoLivro);
 
     await expect(page).toHaveURL(/\/catalogo\/novo$/);
-    await expect(page.getByText('Não foi possível salvar. Verifique os campos obrigatórios.')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveText('Já existe um livro com esse ISBN.');
 
     // A verificação de ausência precisa rodar na listagem: em /catalogo/novo
     // não há tabela, então toHaveCount(0) passaria sempre.
     await listaLivros.ir();
     await expect(listaLivros.celulasDoLivro(primeiroLivro.titulo)).toHaveText(valoresDaLinha(primeiroLivro));
     await expect(listaLivros.linhaDoLivro(segundoLivro.titulo)).toHaveCount(0);
+  });
+
+  test('deve avisar que o ISBN já existe ao editar um livro para o ISBN de outro', async ({ page }) => {
+    const livroA = criarDadosLivro('-a');
+    const livroB = criarDadosLivro('-b');
+    const cadastroLivro = new CadastroLivroPage(page);
+    const listaLivros = new ListaLivrosPage(page);
+
+    await cadastroLivro.cadastrar(livroA);
+    await expect(page).toHaveURL(/\/catalogo$/);
+    await cadastroLivro.cadastrar(livroB);
+    await expect(page).toHaveURL(/\/catalogo$/);
+
+    await listaLivros.irParaEditar(livroB.titulo);
+    await cadastroLivro.preencher({ isbn: livroA.isbn });
+    await cadastroLivro.salvar();
+
+    await expect(page.getByRole('alert')).toHaveText('Já existe um livro com esse ISBN.');
+    await expect(page).toHaveURL(/\/editar$/);
+
+    await listaLivros.ir();
+    await expect(listaLivros.celulasDoLivro(livroB.titulo)).toHaveText(valoresDaLinha(livroB));
+  });
+
+  test('deve permitir vários livros sem ISBN', async ({ page }) => {
+    const semIsbn1 = { ...criarDadosLivro('-sem-isbn-1'), isbn: '' };
+    const semIsbn2 = { ...criarDadosLivro('-sem-isbn-2'), isbn: '' };
+    const cadastroLivro = new CadastroLivroPage(page);
+    const listaLivros = new ListaLivrosPage(page);
+
+    await cadastroLivro.cadastrar(semIsbn1);
+    await expect(page).toHaveURL(/\/catalogo$/);
+    await cadastroLivro.cadastrar(semIsbn2);
+    await expect(page).toHaveURL(/\/catalogo$/);
+
+    await expect(listaLivros.celulasDoLivro(semIsbn1.titulo)).toHaveText(valoresDaLinha(semIsbn1));
+    await expect(listaLivros.celulasDoLivro(semIsbn2.titulo)).toHaveText(valoresDaLinha(semIsbn2));
   });
 });

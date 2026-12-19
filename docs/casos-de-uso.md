@@ -15,7 +15,7 @@ Relacionado: [diagrama de casos de uso](diagrama_caso_de_uso_salva_livros.png)
 | autor                 | sim         | texto não vazio                          |
 | categoria             | sim         | texto livre (ex.: Romance, Técnico)      |
 | editora               | não         |                                          |
-| isbn                  | não         | se informado, deve ser único no catálogo do usuário |
+| isbn                  | não         | em branco = sem ISBN; se informado, deve ser único no catálogo do usuário |
 | id                    | gerado      | o usuário não informa na criação         |
 | createdAt / updatedAt | gerado      | o usuário não informa                    |
 

@@ -83,6 +83,30 @@ describe('CadastroLivro', () => {
       expect(erros).toEqual(['Informe o título.', 'Informe o autor.', 'Informe a categoria.']);
     });
 
+    it('deve avisar que o ISBN já existe quando o servidor responde 409', async () => {
+      preencher(dados);
+      enviar();
+      http.expectOne('/livros').flush(null, { status: 409, statusText: 'Conflict' });
+      await fixture.whenStable();
+
+      const aviso = tela.querySelector('.mensagem-erro')?.textContent;
+      expect(aviso).toContain('Já existe um livro com esse ISBN.');
+      expect(aviso).not.toContain('campos obrigatórios');
+      expect(tela.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(false);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('deve enviar o ISBN em branco quando o campo não é preenchido', async () => {
+      preencher({ ...dados, isbn: '' });
+      enviar();
+
+      const req = http.expectOne('/livros');
+      expect(req.request.body).toEqual({ ...dados, isbn: '' });
+      req.flush({ id: 1, ...dados, isbn: null });
+
+      expect(navigate).toHaveBeenCalledWith(['/catalogo'], { state: { mensagem: 'Livro cadastrado.' } });
+    });
+
     it('deve mostrar erro e reabilitar o botão quando o servidor recusa', async () => {
       preencher(dados);
       enviar();
@@ -103,6 +127,28 @@ describe('CadastroLivro', () => {
 
       expect(tela.querySelector('h2')?.textContent).toContain('Editar livro');
       expect(valoresDoFormulario()).toEqual(dados);
+    });
+
+    it('deve abrir com o campo ISBN vazio quando o livro não tem ISBN', async () => {
+      await abrir('7');
+      http.expectOne('/livros/7').flush({ id: 7, ...dados, isbn: null });
+      await fixture.whenStable();
+
+      expect(valoresDoFormulario()).toEqual({ ...dados, isbn: '' });
+    });
+
+    it('deve avisar que o ISBN já existe quando a atualização responde 409', async () => {
+      await abrir('7');
+      http.expectOne('/livros/7').flush({ id: 7, ...dados });
+      await fixture.whenStable();
+
+      preencher({ isbn: '9999999999999' });
+      enviar();
+      http.expectOne('/livros/7').flush(null, { status: 409, statusText: 'Conflict' });
+      await fixture.whenStable();
+
+      expect(tela.querySelector('.mensagem-erro')?.textContent).toContain('Já existe um livro com esse ISBN.');
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('deve enviar todos os campos no PUT, com o título alterado e o resto preservado', async () => {

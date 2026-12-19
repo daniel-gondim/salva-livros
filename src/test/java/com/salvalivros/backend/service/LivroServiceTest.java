@@ -9,11 +9,17 @@ import com.salvalivros.backend.repository.UsuarioRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -210,5 +216,87 @@ class LivroServiceTest {
         assertThrows(ResponseStatusException.class, () -> livroService.atualizarLivro(50L, criaLivroRequest(), "joao"));
         verify(livroRepository, never()).delete(any());
         verify(livroRepository, never()).save(any());
+    }
+
+    // Como o Hibernate entrega: a violação do banco (com o SQLState) vem como causa.
+    private static DataIntegrityViolationException violacao(String sqlState) {
+        return new DataIntegrityViolationException("erro de integridade", new SQLException("violação", sqlState));
+    }
+
+    private void usuarioMariaExiste() {
+        Usuario maria = new Usuario();
+        maria.setLogin(LOGIN);
+        when(usuarioRepository.findByLogin(LOGIN)).thenReturn(Optional.of(maria));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void deveGravarIsbnEmBrancoComoNuloAoCriar(String isbnEmBranco) {
+        usuarioMariaExiste();
+        when(livroRepository.save(any())).thenAnswer(invocacao -> invocacao.getArgument(0));
+        LivroRequest livroRequest = criaLivroRequest();
+        livroRequest.setIsbn(isbnEmBranco);
+
+        LivroResponse livroResponse = livroService.salvarLivro(livroRequest, LOGIN);
+
+        ArgumentCaptor<Livro> livroSalvo = ArgumentCaptor.forClass(Livro.class);
+        verify(livroRepository).save(livroSalvo.capture());
+        assertNull(livroSalvo.getValue().getIsbn());
+        assertNull(livroResponse.getIsbn());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void deveGravarIsbnEmBrancoComoNuloAoAtualizar(String isbnEmBranco) {
+        Livro existente = criaLivro();
+        when(livroRepository.findByIdAndUsuarioLogin(80L, LOGIN)).thenReturn(Optional.of(existente));
+        when(livroRepository.save(any())).thenAnswer(invocacao -> invocacao.getArgument(0));
+        LivroRequest livroRequest = criaLivroRequest();
+        livroRequest.setIsbn(isbnEmBranco);
+
+        livroService.atualizarLivro(80L, livroRequest, LOGIN);
+
+        ArgumentCaptor<Livro> livroSalvo = ArgumentCaptor.forClass(Livro.class);
+        verify(livroRepository).save(livroSalvo.capture());
+        assertNull(livroSalvo.getValue().getIsbn());
+    }
+
+    @Test
+    void deveRecusarIsbnDuplicadoAoCriarComConflito() {
+        usuarioMariaExiste();
+        when(livroRepository.save(any())).thenThrow(violacao("23505"));
+
+        ResponseStatusException erro = assertThrows(ResponseStatusException.class,
+                () -> livroService.salvarLivro(criaLivroRequest(), LOGIN));
+
+        assertEquals(HttpStatus.CONFLICT, erro.getStatusCode());
+        assertEquals("Já existe um livro com esse ISBN.", erro.getReason());
+    }
+
+    @Test
+    void deveRecusarIsbnDuplicadoAoAtualizarComConflito() {
+        when(livroRepository.findByIdAndUsuarioLogin(80L, LOGIN)).thenReturn(Optional.of(criaLivro()));
+        when(livroRepository.save(any())).thenThrow(violacao("23505"));
+
+        ResponseStatusException erro = assertThrows(ResponseStatusException.class,
+                () -> livroService.atualizarLivro(80L, criaLivroRequest(), LOGIN));
+
+        assertEquals(HttpStatus.CONFLICT, erro.getStatusCode());
+        assertEquals("Já existe um livro com esse ISBN.", erro.getReason());
+    }
+
+    @Test
+    void naoDeveTratarOutraViolacaoDeIntegridadeComoIsbnDuplicado() {
+        usuarioMariaExiste();
+        // 23502 = campo obrigatório nulo: um erro diferente, que não pode virar "ISBN duplicado".
+        DataIntegrityViolationException violacaoDeNulo = violacao("23502");
+        when(livroRepository.save(any())).thenThrow(violacaoDeNulo);
+
+        DataIntegrityViolationException erro = assertThrows(DataIntegrityViolationException.class,
+                () -> livroService.salvarLivro(criaLivroRequest(), LOGIN));
+
+        assertSame(violacaoDeNulo, erro);
     }
 }

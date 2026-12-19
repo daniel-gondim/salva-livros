@@ -1,5 +1,6 @@
 package com.salvalivros.backend.service;
 
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -7,6 +8,8 @@ import java.util.Optional;
 import com.salvalivros.backend.dto.LivroRequest;
 import com.salvalivros.backend.dto.LivroResponse;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
@@ -35,10 +38,30 @@ public class LivroService {
         livro.setAutor(livroRequest.getAutor());
         livro.setCategoria(livroRequest.getCategoria());
         livro.setEditora(livroRequest.getEditora());
-        livro.setIsbn(livroRequest.getIsbn());
-        Livro livroSalvo = livroRepository.save(livro);
+        livro.setIsbn(normalizaIsbn(livroRequest.getIsbn()));
+        Livro livroSalvo = salvarOuRecusarIsbnDuplicado(livro);
         LivroResponse livroResponse = criaLivroResponse(livroSalvo);
         return livroResponse;
+    }
+
+    // ISBN em branco significa "sem ISBN": vira null, para vários livros do mesmo usuário poderem não ter um.
+    private static String normalizaIsbn(String isbn) {
+        return isbn == null || isbn.isBlank() ? null : isbn;
+    }
+
+    private Livro salvarOuRecusarIsbnDuplicado(Livro livro) {
+        try {
+            return livroRepository.save(livro);
+        } catch (DataIntegrityViolationException e) {
+            // SQLState 23505 = violação de unicidade. Na tabela livro, a única regra de unicidade
+            // além da chave primária é (usuário, ISBN). Checar depois do save também cobre dois
+            // pedidos simultâneos com o mesmo ISBN, que uma consulta prévia deixaria passar.
+            Throwable causa = NestedExceptionUtils.getMostSpecificCause(e);
+            if (causa instanceof SQLException sql && "23505".equals(sql.getSQLState())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe um livro com esse ISBN.");
+            }
+            throw e;
+        }
     }
 
     @NonNull
@@ -95,8 +118,8 @@ public class LivroService {
             livro.setAutor(livroRequest.getAutor());
             livro.setCategoria(livroRequest.getCategoria());
             livro.setEditora(livroRequest.getEditora());
-            livro.setIsbn(livroRequest.getIsbn());
-            Livro livroAtualizado = livroRepository.save(livro);
+            livro.setIsbn(normalizaIsbn(livroRequest.getIsbn()));
+            Livro livroAtualizado = salvarOuRecusarIsbnDuplicado(livro);
             return criaLivroResponse(livroAtualizado);
         }
         throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Livro não encontrado");

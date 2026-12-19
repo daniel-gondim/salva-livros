@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -43,7 +44,7 @@ export class CadastroLivro implements OnInit {
     this.carregando.set(true);
     this.livroService.buscarPorId(this.livroId).subscribe({
       next: (livro) => {
-        this.form.patchValue(livro);
+        this.form.patchValue({ ...livro, editora: livro.editora ?? '', isbn: livro.isbn ?? '' });
         this.carregando.set(false);
       },
       error: () => {
@@ -73,8 +74,12 @@ export class CadastroLivro implements OnInit {
         this.router.navigate(['/catalogo'], {
           state: { mensagem: this.modoEdicao ? 'Livro atualizado.' : 'Livro cadastrado.' },
         }),
-      error: () => {
-        this.erro.set('Não foi possível salvar. Verifique os campos obrigatórios.');
+      error: (erro: HttpErrorResponse) => {
+        this.erro.set(
+          erro.status === 409
+            ? 'Já existe um livro com esse ISBN.'
+            : 'Não foi possível salvar. Verifique os campos obrigatórios.',
+        );
         this.salvando.set(false);
       },
     });

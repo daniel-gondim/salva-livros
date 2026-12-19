@@ -218,4 +218,22 @@ class LivroControllerTest {
         mockMvc.perform(delete("/livros/1"))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void deveRetornar409AoCriarLivroComIsbnJaExistente() throws Exception {
+        when(livroService.salvarLivro(any(), eq("maria")))
+                .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "Já existe um livro com esse ISBN."));
+
+        mockMvc.perform(post("/livros").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(CORPO_JSON))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void deveRetornar409AoAtualizarLivroParaIsbnJaExistente() throws Exception {
+        when(livroService.atualizarLivro(any(), any(), eq("maria")))
+                .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "Já existe um livro com esse ISBN."));
+
+        mockMvc.perform(put("/livros/1").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(CORPO_JSON))
+                .andExpect(status().isConflict());
+    }
 }

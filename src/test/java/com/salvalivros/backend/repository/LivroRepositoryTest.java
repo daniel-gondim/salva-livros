@@ -176,4 +176,21 @@ class LivroRepositoryTest {
 
         assertThrows(DataIntegrityViolationException.class, () -> livroRepository.saveAndFlush(segundo));
     }
+
+    @Test
+    void devePermitirVariosLivrosSemIsbnNoMesmoUsuario() {
+        Livro semIsbn1 = criaLivro();
+        semIsbn1.setTitulo("Sem ISBN 1");
+        semIsbn1.setIsbn(null);
+        Livro semIsbn2 = criaLivro();
+        semIsbn2.setTitulo("Sem ISBN 2");
+        semIsbn2.setIsbn(null);
+
+        livroRepository.save(semIsbn1);
+        livroRepository.save(semIsbn2);
+
+        assertEquals(2, livroRepository.count());
+        assertNull(livroRepository.findByIdAndUsuarioLogin(semIsbn1.getId(), "maria").orElseThrow().getIsbn());
+        assertNull(livroRepository.findByIdAndUsuarioLogin(semIsbn2.getId(), "maria").orElseThrow().getIsbn());
+    }
 }

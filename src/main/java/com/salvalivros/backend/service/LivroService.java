@@ -12,7 +12,9 @@ import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 
 import com.salvalivros.backend.model.Livro;
+import com.salvalivros.backend.model.Usuario;
 import com.salvalivros.backend.repository.LivroRepository;
+import com.salvalivros.backend.repository.UsuarioRepository;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -21,8 +23,14 @@ public class LivroService {
     @Autowired
     private LivroRepository livroRepository;
 
-    public LivroResponse salvarLivro(LivroRequest livroRequest) {
+    @Autowired
+    private UsuarioRepository usuarioRepository;
+
+    public LivroResponse salvarLivro(LivroRequest livroRequest, String login) {
+        Usuario usuario = usuarioRepository.findByLogin(login)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuário não encontrado"));
         Livro livro = new Livro();
+        livro.setUsuario(usuario);
         livro.setTitulo(livroRequest.getTitulo());
         livro.setAutor(livroRequest.getAutor());
         livro.setCategoria(livroRequest.getCategoria());
@@ -47,8 +55,8 @@ public class LivroService {
         return livroResponse;
     }
 
-    public List<LivroResponse> obterTodasOsLivros() {
-        List<Livro> listaLivros = livroRepository.findAll();
+    public List<LivroResponse> obterTodasOsLivros(String login) {
+        List<Livro> listaLivros = livroRepository.findByUsuarioLogin(login);
         List<LivroResponse> listaResponse = new ArrayList<>();
         for (int i = 0; i < listaLivros.size(); i++) {
             Livro livro = listaLivros.get(i);
@@ -58,8 +66,8 @@ public class LivroService {
         return listaResponse;
     }
 
-    public LivroResponse obterLivroPorId(Long id) {
-        Optional<Livro> livroEncontrado = livroRepository.findById(id);
+    public LivroResponse obterLivroPorId(Long id, String login) {
+        Optional<Livro> livroEncontrado = livroRepository.findByIdAndUsuarioLogin(id, login);
         if(livroEncontrado.isPresent()) {
             Livro livro = livroEncontrado.get();
             LivroResponse livroResponse = criaLivroResponse(livro);
@@ -68,8 +76,8 @@ public class LivroService {
         throw  new ResponseStatusException(HttpStatus.NOT_FOUND, "Livro não encontrato");
     }
 
-    public LivroResponse deletarLivro(Long id) {
-        Optional<Livro> livroEncontrado = livroRepository.findById(id);
+    public LivroResponse deletarLivro(Long id, String login) {
+        Optional<Livro> livroEncontrado = livroRepository.findByIdAndUsuarioLogin(id, login);
         if (livroEncontrado.isPresent()) {
             Livro livro = livroEncontrado.get();
             LivroResponse livroResponse = criaLivroResponse(livro);
@@ -79,8 +87,8 @@ public class LivroService {
         throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Livro não encontrado");
     }
 
-    public LivroResponse atualizarLivro(Long id, LivroRequest livroRequest) {
-        Optional<Livro> livroEncontrado = livroRepository.findById(id);
+    public LivroResponse atualizarLivro(Long id, LivroRequest livroRequest, String login) {
+        Optional<Livro> livroEncontrado = livroRepository.findByIdAndUsuarioLogin(id, login);
         if (livroEncontrado.isPresent()) {
             Livro livro = livroEncontrado.get();
             livro.setTitulo(livroRequest.getTitulo());

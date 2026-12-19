@@ -3,12 +3,15 @@ package com.salvalivros.backend.model;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
 
-@Table(name = "livro")
+// O mesmo ISBN pode existir em usuários diferentes, mas não duas vezes no mesmo usuário.
+@Table(name = "livro", uniqueConstraints = @UniqueConstraint(columnNames = {"usuario_id", "isbn"}))
 @Entity
 @Data
 public class Livro {
@@ -30,7 +33,6 @@ public class Livro {
     private String editora;
 
     @NotNull
-    @Column(unique = true)
     private String isbn;
 
     @CreationTimestamp
@@ -44,4 +46,10 @@ public class Livro {
     @NotNull
     @Column(nullable = false)
     private String categoria;
+
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "usuario_id", nullable = false)
+    private Usuario usuario;
 }

@@ -1,10 +1,12 @@
 package com.salvalivros.backend.repository;
 
 import com.salvalivros.backend.model.Livro;
+import com.salvalivros.backend.model.Usuario;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.List;
 import java.util.Optional;
@@ -18,9 +20,23 @@ class LivroRepositoryTest {
     @Autowired
     LivroRepository livroRepository;
 
+    @Autowired
+    UsuarioRepository usuarioRepository;
+
+    private Usuario maria;
+
     @BeforeEach
     void limpaBanco() {
         livroRepository.deleteAll();
+        usuarioRepository.deleteAll();
+        maria = criaUsuario("maria");
+    }
+
+    private Usuario criaUsuario(String login) {
+        Usuario usuario = new Usuario();
+        usuario.setLogin(login);
+        usuario.setSenhaHash("hash-qualquer");
+        return usuarioRepository.save(usuario);
     }
 
     private static final String AUTOR_PADRAO = "Autor";
@@ -33,6 +49,7 @@ class LivroRepositoryTest {
         livro.setTitulo(TITULO_PADRAO);
         livro.setEditora("Editora Teste");
         livro.setIsbn(geraIsbnUnico());
+        livro.setUsuario(maria);
         return livro;
     }
 
@@ -91,5 +108,52 @@ class LivroRepositoryTest {
         assertEquals(0, livroRepository.count());
         Optional<Livro> livroEncontrado = livroRepository.findById(livro.getId());
         assertTrue(livroEncontrado.isEmpty());
+    }
+
+    @Test
+    void deveListarApenasOsLivrosDoUsuario() {
+        Usuario joao = criaUsuario("joao");
+        Livro livroDeMaria = criaLivro();
+        Livro livroDeJoao = criaLivro();
+        livroDeJoao.setUsuario(joao);
+        livroRepository.save(livroDeMaria);
+        livroRepository.save(livroDeJoao);
+
+        List<Livro> livrosDeMaria = livroRepository.findByUsuarioLogin("maria");
+
+        assertEquals(1, livrosDeMaria.size());
+        assertEquals(livroDeMaria.getId(), livrosDeMaria.get(0).getId());
+    }
+
+    @Test
+    void naoDeveBuscarPorIdLivroDeOutroUsuario() {
+        Livro livro = livroRepository.save(criaLivro());
+
+        assertTrue(livroRepository.findByIdAndUsuarioLogin(livro.getId(), "maria").isPresent());
+        assertTrue(livroRepository.findByIdAndUsuarioLogin(livro.getId(), "joao").isEmpty());
+    }
+
+    @Test
+    void devePermitirOMesmoIsbnEmUsuariosDiferentes() {
+        Usuario joao = criaUsuario("joao");
+        Livro livroDeMaria = criaLivro();
+        Livro livroDeJoao = criaLivro();
+        livroDeJoao.setUsuario(joao);
+        livroDeJoao.setIsbn(livroDeMaria.getIsbn());
+
+        livroRepository.save(livroDeMaria);
+        livroRepository.save(livroDeJoao);
+
+        assertEquals(2, livroRepository.count());
+    }
+
+    @Test
+    void naoDevePermitirOMesmoIsbnDuasVezesNoMesmoUsuario() {
+        Livro primeiro = criaLivro();
+        Livro segundo = criaLivro();
+        segundo.setIsbn(primeiro.getIsbn());
+        livroRepository.save(primeiro);
+
+        assertThrows(DataIntegrityViolationException.class, () -> livroRepository.saveAndFlush(segundo));
     }
 }

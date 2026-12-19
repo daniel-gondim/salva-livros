@@ -6,6 +6,7 @@ import com.salvalivros.backend.service.LivroService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -20,27 +21,27 @@ public class LivroController {
 
     @PostMapping()
     @ResponseStatus(HttpStatus.CREATED)
-    public LivroResponse criaLivro(@Valid @RequestBody LivroRequest livroRequest) {
-        return livroService.salvarLivro(livroRequest);
+    public LivroResponse criaLivro(@Valid @RequestBody LivroRequest livroRequest, Authentication autenticacao) {
+        return livroService.salvarLivro(livroRequest, autenticacao.getName());
     }
 
     @GetMapping()
-    public List<LivroResponse> listaLivro() {
-        return livroService.obterTodasOsLivros();
+    public List<LivroResponse> listaLivro(Authentication autenticacao) {
+        return livroService.obterTodasOsLivros(autenticacao.getName());
     }
 
     @GetMapping("/{id}")
-    public LivroResponse buscaLivroPorId(@PathVariable Long id) {
-        return livroService.obterLivroPorId(id);
+    public LivroResponse buscaLivroPorId(@PathVariable Long id, Authentication autenticacao) {
+        return livroService.obterLivroPorId(id, autenticacao.getName());
     }
 
     @DeleteMapping("/{id}")
-    public LivroResponse deletaLivroPorId(@PathVariable Long id) {
-        return livroService.deletarLivro(id);
+    public LivroResponse deletaLivroPorId(@PathVariable Long id, Authentication autenticacao) {
+        return livroService.deletarLivro(id, autenticacao.getName());
     }
 
     @PutMapping("/{id}")
-    public LivroResponse atualizaLivroPorId(@PathVariable Long id, @Valid @RequestBody LivroRequest livroRequest) {
-        return livroService.atualizarLivro(id, livroRequest);
+    public LivroResponse atualizaLivroPorId(@PathVariable Long id, @Valid @RequestBody LivroRequest livroRequest, Authentication autenticacao) {
+        return livroService.atualizarLivro(id, livroRequest, autenticacao.getName());
     }
 }

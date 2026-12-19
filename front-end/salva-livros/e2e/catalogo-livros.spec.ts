@@ -1,9 +1,63 @@
 import { expect, test } from '@playwright/test';
+import { outroUsuarioDeTeste, usuarioDeTeste } from './fixtures/credenciais';
 import { criarDadosLivro, valoresDaLinha } from './fixtures/livro-test-data';
+import { CabecalhoPage } from './pages/cabecalho.page';
 import { CadastroLivroPage } from './pages/cadastro-livro.page';
 import { ListaLivrosPage } from './pages/lista-livros.page';
+import { LoginPage } from './pages/login.page';
+
+test.describe('Autenticação', () => {
+  test('deve redirecionar para o login quem não está logado', async ({ page }) => {
+    await page.goto('/catalogo');
+
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test('deve entrar com login e senha corretos', async ({ page }) => {
+    const credenciais = usuarioDeTeste();
+
+    await new LoginPage(page).entrar(credenciais);
+
+    await expect(page).toHaveURL(/\/catalogo$/);
+    await expect(new CabecalhoPage(page).usuarioLogado(credenciais.login)).toBeVisible();
+  });
+
+  test('deve recusar senha incorreta e permanecer no login', async ({ page }) => {
+    const loginPage = new LoginPage(page);
+
+    await loginPage.entrar({ ...usuarioDeTeste(), senha: 'senha-incorreta-e2e' });
+
+    await expect(loginPage.mensagemDeErro).toHaveText('Login ou senha inválidos.');
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test('deve manter a sessão ao recarregar a página', async ({ page }) => {
+    await new LoginPage(page).entrar(usuarioDeTeste());
+    await expect(page).toHaveURL(/\/catalogo$/);
+
+    await page.reload();
+
+    await expect(page).toHaveURL(/\/catalogo$/);
+  });
+
+  test('deve voltar ao login ao sair e bloquear o catálogo', async ({ page }) => {
+    await new LoginPage(page).entrar(usuarioDeTeste());
+    await expect(page).toHaveURL(/\/catalogo$/);
+
+    await new CabecalhoPage(page).sair();
+    await expect(page).toHaveURL(/\/login$/);
+
+    await page.goto('/catalogo');
+    await expect(page).toHaveURL(/\/login$/);
+  });
+});
 
 test.describe('Catálogo de livros', () => {
+  test.beforeEach(async ({ page }) => {
+    await new LoginPage(page).entrar(usuarioDeTeste());
+    await expect(page).toHaveURL(/\/catalogo$/);
+  });
+
   test('deve cadastrar um livro com sucesso', async ({ page }) => {
     const dados = criarDadosLivro();
     const cadastroLivro = new CadastroLivroPage(page);
@@ -92,9 +146,56 @@ test.describe('Catálogo de livros', () => {
   });
 });
 
+test.describe('Livros por usuário', () => {
+  test('um usuário não deve ver os livros de outro', async ({ page, browser }) => {
+    const livro = criarDadosLivro();
+    await new LoginPage(page).entrar(usuarioDeTeste());
+    await expect(page).toHaveURL(/\/catalogo$/);
+    await new CadastroLivroPage(page).cadastrar(livro);
+    await expect(new ListaLivrosPage(page).celulasDoLivro(livro.titulo)).toHaveText(valoresDaLinha(livro));
+
+    const contextoDoOutro = await browser.newContext();
+    const paginaDoOutro = await contextoDoOutro.newPage();
+    await new LoginPage(paginaDoOutro).entrar(outroUsuarioDeTeste());
+    await expect(paginaDoOutro).toHaveURL(/\/catalogo$/);
+
+    const listaDoOutro = new ListaLivrosPage(paginaDoOutro);
+    // Espera a listagem carregar antes de afirmar a ausência do livro.
+    await expect(paginaDoOutro.getByRole('heading', { name: 'Meus livros' })).toBeVisible();
+    await expect(paginaDoOutro.getByText('Carregando...')).toHaveCount(0);
+    await expect(listaDoOutro.linhaDoLivro(livro.titulo)).toHaveCount(0);
+
+    await contextoDoOutro.close();
+  });
+
+  test('o mesmo ISBN deve poder existir em usuários diferentes', async ({ page, browser }) => {
+    const livro = criarDadosLivro();
+    await new LoginPage(page).entrar(usuarioDeTeste());
+    await expect(page).toHaveURL(/\/catalogo$/);
+    await new CadastroLivroPage(page).cadastrar(livro);
+    await expect(page).toHaveURL(/\/catalogo$/);
+
+    const contextoDoOutro = await browser.newContext();
+    const paginaDoOutro = await contextoDoOutro.newPage();
+    await new LoginPage(paginaDoOutro).entrar(outroUsuarioDeTeste());
+    await expect(paginaDoOutro).toHaveURL(/\/catalogo$/);
+    await new CadastroLivroPage(paginaDoOutro).cadastrar(livro);
+
+    await expect(paginaDoOutro).toHaveURL(/\/catalogo$/);
+    await expect(new ListaLivrosPage(paginaDoOutro).celulasDoLivro(livro.titulo)).toHaveText(valoresDaLinha(livro));
+
+    await contextoDoOutro.close();
+  });
+});
+
 test.describe('Casos de erro conhecidos', () => {
+  test.beforeEach(async ({ page }) => {
+    await new LoginPage(page).entrar(usuarioDeTeste());
+    await expect(page).toHaveURL(/\/catalogo$/);
+  });
+
   // https://github.com/daniel-gondim/salva-livros/issues/1
-  // O backend não trata a violação da constraint única de ISBN: o segundo
+  // O backend não trata a violação da constraint única de ISBN (por usuário): o segundo
   // cadastro estoura 500 e a tela só mostra a mensagem genérica de erro,
   // sem indicar que o problema é o ISBN duplicado. Este teste documenta o
   // comportamento atual (defeituoso) e deve ser atualizado quando a

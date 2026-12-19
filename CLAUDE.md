@@ -4,7 +4,7 @@ Este arquivo fornece orientação ao Claude Code (claude.ai/code) ao trabalhar c
 
 ## Visão geral do projeto
 
-Salva Livros é um sistema pessoal para catalogar livros. A raiz do repositório é o backend em Spring Boot; o frontend em Angular fica em `front-end/salva-livros/` (recém-criado, ainda não integrado ao backend — não existe nenhum client/serviço HTTP ainda). O README.md (em português) é a fonte canônica de detalhes de instalação/uso; este arquivo foca no que é necessário para fazer alterações no código.
+Salva Livros é um sistema pessoal para catalogar livros. A raiz do repositório é o backend em Spring Boot; o frontend em Angular fica em `front-end/salva-livros/` (consome a API do backend pelo proxy de desenvolvimento `proxy.conf.json`, rotas `/livros` e `/auth`). O README.md (em português) é a fonte canônica de detalhes de instalação/uso; este arquivo foca no que é necessário para fazer alterações no código.
 
 ## Backend (raiz) — comandos
 
@@ -39,34 +39,38 @@ npm start        # ng serve
 npm run build    # ng build
 npm run watch    # ng build --watch --configuration development
 npm test         # ng test (vitest)
+npm run test:e2e # Playwright; exige o backend no ar e duas contas de teste (E2E_LOGIN/E2E_SENHA e E2E_LOGIN_2/E2E_SENHA_2, veja o README)
 ```
 
 ## Arquitetura do backend
 
 API CRUD de um único recurso, `Livro`, organizada nas camadas convencionais do Spring Boot em `src/main/java/com/salvalivros/backend/`:
 
-- `controller/LivroController` — endpoints REST sob `/livros` (POST, GET, GET/{id}, PUT/{id}, DELETE/{id}). Erros de validação viram `400` (via `@Valid` em `LivroRequest`); recursos inexistentes são lançados como `ResponseStatusException(HttpStatus.NOT_FOUND)` a partir da camada de serviço, não do controller.
+- `controller/LivroController` — endpoints REST sob `/livros` (POST, GET, GET/{id}, PUT/{id}, DELETE/{id}); todos exigem login e repassam o login do usuário (`autenticacao.getName()`) ao service. Erros de validação viram `400` (via `@Valid` em `LivroRequest`); recursos inexistentes são lançados como `ResponseStatusException(HttpStatus.NOT_FOUND)` a partir da camada de serviço, não do controller.
+- `controller/AuthController` — `POST /auth/login` e `GET /auth/eu`; o logout (`POST /auth/logout`) é do Spring Security. Login inexistente e senha errada dão o mesmo `401`.
+- `security/SecurityConfig` — Spring Security com sessão por cookie e CSRF ligado (cookie `XSRF-TOKEN`, cabeçalho `X-XSRF-TOKEN`; o `CsrfCookieFilter` faz o cookie ir já na primeira resposta). Sem login, `401`. A parte web é condicional para o comando de criar usuário rodar sem servidor.
+- `model/Usuario`, `repository/UsuarioRepository`, `service/UsuarioService`, `service/UsuarioDetailsService` — contas com senha em hash BCrypt. **O cadastro é fechado:** não há rota para criar conta; `config/CriarUsuarioRunner` cria pelo comando `--criar-usuario=<login>` (senha na variável `NOVA_SENHA`; veja o README).
 - `dto/LivroRequest` — payload de entrada; `titulo`, `autor`, `categoria` são `@NotBlank` e obrigatórios tanto na criação quanto na atualização. `PUT` é uma substituição completa, então quem chama precisa reenviar os campos obrigatórios mesmo alterando apenas um deles.
 - `dto/LivroResponse` — payload de saída, montado campo a campo em `LivroService` (sem biblioteca de mapeamento).
-- `service/LivroService` — concentra toda a lógica de negócio; converte manualmente entre `LivroRequest`/`Livro`/`LivroResponse` e é o único lugar que lança `404`s.
-- `repository/LivroRepository` — apenas `JpaRepository<Livro, Long>`, sem queries customizadas. Busca por título/autor/categoria ainda não está implementada.
-- `model/Livro` — entidade JPA, tabela `livro`. `createdAt`/`updatedAt` são gerenciados pelo banco via `@CreationTimestamp`/`@UpdateTimestamp` do Hibernate.
+- `service/LivroService` — concentra toda a lógica de negócio; converte manualmente entre `LivroRequest`/`Livro`/`LivroResponse` e é o único lugar que lança `404`s. Todo método recebe o login do usuário e só enxerga os livros dele: o livro de outro usuário cai no mesmo `404` de livro inexistente.
+- `repository/LivroRepository` — `JpaRepository<Livro, Long>` com `findByUsuarioLogin` e `findByIdAndUsuarioLogin`. Busca por título/autor/categoria ainda não está implementada no backend (a listagem do frontend filtra no navegador).
+- `model/Livro` — entidade JPA, tabela `livro`, com `usuario` obrigatório; o ISBN é único por usuário (`usuario_id` + `isbn`), não no sistema todo. `createdAt`/`updatedAt` são gerenciados pelo banco via `@CreationTimestamp`/`@UpdateTimestamp` do Hibernate.
 
 Não existe uma classe de exception-handler/advice — o `ResponseStatusException` lançado pelo service é o mecanismo pelo qual os 404s chegam até a camada de controller.
 
-A configuração fica em `src/main/resources/application.properties`; `spring.jpa.hibernate.ddl-auto=update` significa que o schema é migrado automaticamente a partir da entidade na inicialização (sem Flyway/Liquibase).
+A configuração fica em `src/main/resources/application.properties`; `spring.jpa.hibernate.ddl-auto=update` significa que o schema é migrado automaticamente a partir da entidade na inicialização (sem Flyway/Liquibase). Como o `update` não remove constraints antigas nem preenche colunas obrigatórias em tabelas com dados, bancos criados antes da autenticação precisam rodar `docs/migracao-autenticacao.sql` uma vez (ele apaga os livros).
 
 ## Convenções de teste
 
 Existem três camadas de teste por funcionalidade, todas em `src/test/java/com/salvalivros/backend/`, espelhando a estrutura de pacotes principal:
 
-- `controller/LivroControllerTest` — nível HTTP, verifica códigos de status e comportamento de validação.
-- `service/LivroServiceTest` — testes unitários da lógica de negócio.
-- `repository/LivroRepositoryTest` — usa o banco PostgreSQL real configurado e **apaga todas as linhas de `livro` antes de cada teste**. Sempre aponte `DB_URL` para um banco descartável antes de rodar `./gradlew test`.
+- `controller/LivroControllerTest` e `controller/AuthControllerTest` — nível HTTP, verificam códigos de status, validação e segurança. Importam `SecurityConfig` e usam `@WithMockUser`; as escritas precisam de `.with(csrf())`.
+- `service/LivroServiceTest` e `service/UsuarioServiceTest` — testes unitários da lógica de negócio.
+- `repository/LivroRepositoryTest` e `repository/UsuarioRepositoryTest` — usam o banco PostgreSQL real configurado e **apagam todas as linhas de `livro` e `usuario` antes de cada teste**. Sempre aponte `DB_URL` para um banco descartável antes de rodar `./gradlew test`; o hook `.claude/hooks/guard-db.sh` barra o Claude de rodar os testes com um `DB_URL` que não termine em `_test`.
 
 ## Estrutura do frontend
 
-Aplicação Angular com componentes standalone (sem NgModules). `app.routes.ts` atualmente não define nenhuma rota. `cadastro-livro/` é um componente de formulário usando `ReactiveFormsModule`, com campos espelhando `Livro`/`LivroRequest` do backend (titulo, autor, categoria, editora, isbn) — ainda não está conectado a nenhum serviço Angular nem à API do backend.
+Aplicação Angular com componentes standalone (sem NgModules). `app.routes.ts` define `/login` e as rotas do catálogo (`/catalogo`, `/catalogo/novo`, `/catalogo/:id/editar`), estas protegidas por `auth/auth.guard.ts`. `auth/nao-autorizado.interceptor.ts` leva ao login qualquer `401` fora de `/auth`, e `services/auth.service.ts` guarda o usuário logado num signal. `cadastro-livro/` é um componente de formulário usando `ReactiveFormsModule`, com campos espelhando `Livro`/`LivroRequest` do backend (titulo, autor, categoria, editora, isbn); salva e carrega livros pelo `LivroService`.
 
 ## Diversos
 

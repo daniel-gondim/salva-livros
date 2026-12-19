@@ -31,11 +31,16 @@ A busca por título, autor ou categoria ainda não está disponível.
 
 | Método | Rota | Descrição | Respostas principais |
 |---|---|---|---|
-| `POST` | `/livros` | Cadastra um livro | `201 Created`, `400 Bad Request` |
-| `GET` | `/livros` | Lista os livros | `200 OK` |
-| `GET` | `/livros/{id}` | Consulta um livro pelo ID | `200 OK`, `404 Not Found` |
-| `PUT` | `/livros/{id}` | Atualiza os dados de um livro | `200 OK`, `400 Bad Request`, `404 Not Found` |
-| `DELETE` | `/livros/{id}` | Exclui um livro | `200 OK`, `404 Not Found` |
+| `POST` | `/auth/login` | Entra com `login` e `senha` | `200 OK`, `400 Bad Request`, `401 Unauthorized` |
+| `POST` | `/auth/logout` | Encerra a sessão | `200 OK` |
+| `GET` | `/auth/eu` | Mostra o usuário logado | `200 OK`, `401 Unauthorized` |
+| `POST` | `/livros` | Cadastra um livro | `201 Created`, `400 Bad Request`, `401 Unauthorized` |
+| `GET` | `/livros` | Lista os livros | `200 OK`, `401 Unauthorized` |
+| `GET` | `/livros/{id}` | Consulta um livro pelo ID | `200 OK`, `401 Unauthorized`, `404 Not Found` |
+| `PUT` | `/livros/{id}` | Atualiza os dados de um livro | `200 OK`, `400 Bad Request`, `401 Unauthorized`, `404 Not Found` |
+| `DELETE` | `/livros/{id}` | Exclui um livro | `200 OK`, `401 Unauthorized`, `404 Not Found` |
+
+Todas as rotas de `/livros` exigem login (sessão por cookie) e trabalham só com os livros do usuário logado: o livro de outro usuário responde `404`. O mesmo ISBN pode existir em usuários diferentes, mas não duas vezes no mesmo usuário. Os pedidos que alteram dados (`POST`, `PUT`, `DELETE`) também precisam do token CSRF, enviado no cabeçalho `X-XSRF-TOKEN` com o valor do cookie `XSRF-TOKEN` (o frontend Angular faz isso sozinho).
 
 Nos pedidos de criação e atualização, `titulo`, `autor` e `categoria` são obrigatórios. O `PUT` representa uma atualização completa e exige esses campos mesmo quando apenas outro dado foi alterado. `editora` e `isbn` são opcionais.
 
@@ -88,26 +93,52 @@ Na raiz do projeto, execute:
 
 A API ficará disponível em `http://localhost:8080`.
 
-## Experimentar a API
+### Contas de usuário
 
-Com a aplicação em execução, cadastre um livro:
+O cadastro é fechado: não existe rota para criar conta. As contas são criadas por um comando, com a aplicação parada (ele não sobe o servidor). A senha vem da variável `NOVA_SENHA`, para não ficar na linha de comando nem no histórico do terminal; ela precisa ter de 8 a 72 bytes:
 
 ```bash
-curl -i -X POST http://localhost:8080/livros \
+read -s -p "Senha da nova conta: " NOVA_SENHA
+export NOVA_SENHA
+./gradlew bootRun --args="--criar-usuario=maria --spring.main.web-application-type=none"
+unset NOVA_SENHA
+```
+
+O comando recusa login repetido ou em branco e senha fora desse tamanho.
+
+**Se o banco já existia antes da autenticação**, rode uma vez, com o backend parado, o script [`docs/migracao-autenticacao.sql`](docs/migracao-autenticacao.sql). Ele **apaga todos os livros** (cada livro passa a exigir um dono) e remove a antiga regra de ISBN único no sistema todo.
+
+## Experimentar a API
+
+Com a aplicação em execução e uma conta criada, entre guardando os cookies em um arquivo. A primeira chamada devolve o cookie `XSRF-TOKEN`, que o `POST` seguinte envia no cabeçalho:
+
+```bash
+curl -s -c cookies.txt -o /dev/null http://localhost:8080/auth/eu
+curl -i -b cookies.txt -c cookies.txt -X POST http://localhost:8080/auth/login \
   -H "Content-Type: application/json" \
+  -H "X-XSRF-TOKEN: $(awk '$6=="XSRF-TOKEN"{print $7}' cookies.txt)" \
+  -d '{"login":"maria","senha":"a-senha-da-conta"}'
+```
+
+Depois do login, cadastre um livro (os comandos abaixo usam `-b cookies.txt` e, nos que escrevem, o token):
+
+```bash
+curl -i -b cookies.txt -X POST http://localhost:8080/livros \
+  -H "Content-Type: application/json" \
+  -H "X-XSRF-TOKEN: $(awk '$6=="XSRF-TOKEN"{print $7}' cookies.txt)" \
   -d '{"titulo":"Dom Casmurro","autor":"Machado de Assis","categoria":"Romance","editora":"Editora Exemplo","isbn":"9780000000000"}'
 ```
 
 Uma criação bem-sucedida retorna `201 Created` e os dados do livro, incluindo o ID atribuído pela aplicação. Para listar os livros cadastrados:
 
 ```bash
-curl -i http://localhost:8080/livros
+curl -i -b cookies.txt http://localhost:8080/livros
 ```
 
 Para consultar um livro específico, substitua `1` pelo ID retornado no cadastro:
 
 ```bash
-curl -i http://localhost:8080/livros/1
+curl -i -b cookies.txt http://localhost:8080/livros/1
 ```
 
 Nos pedidos de criação e atualização, `titulo`, `autor` e `categoria` são obrigatórios. `editora` e `isbn` são opcionais. O `PUT` atualiza o recurso por completo, então envie todos os campos obrigatórios mesmo quando alterar apenas um deles.
@@ -140,6 +171,18 @@ export DB_URL=jdbc:postgresql://localhost:5432/salvalivros_test
 ```
 
 Não execute os testes apontando para um banco com dados que deseja preservar.
+
+### Testes e2e (Playwright)
+
+A suíte em `front-end/salva-livros/e2e/` usa o backend em execução em `localhost:8080` e, como o cadastro é fechado, precisa de **duas contas de teste já criadas** (a segunda serve para verificar que um usuário não vê os livros do outro). Crie-as com o comando da seção [Contas de usuário](#contas-de-usuário) e informe as credenciais por variáveis de ambiente:
+
+```bash
+export E2E_LOGIN=teste1 E2E_SENHA=...
+export E2E_LOGIN_2=teste2 E2E_SENHA_2=...
+cd front-end/salva-livros && npm run test:e2e
+```
+
+Ao fim da execução, a suíte apaga dessas contas os livros que criou (os de ISBN com prefixo `isbn-e2e-`). Use contas só para testes e, de preferência, um backend apontando para um banco de teste.
 
 ## Problemas comuns
 
@@ -179,6 +222,7 @@ Não execute os testes apontando para um banco com dados que deseja preservar.
 - [x] API REST para criação, consulta, atualização e exclusão
 - [x] Validação dos campos obrigatórios
 - [x] Testes de controller, service e repository
+- [x] Autenticação por login e senha (sessão com cookie), com a lista de livros de cada usuário e cadastro de contas fechado
 
 ### Planejado
 

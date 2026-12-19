@@ -1,8 +1,8 @@
 # Casos de uso — Salva Livros
 
 **Sistema:** catálogo pessoal de livros  
-**Ator:** Usuário (dono da biblioteca)  
-**Fora de escopo:** login, múltiplos usuários, empréstimos, capa, integração com livrarias, frontend (tratado depois)
+**Ator:** Usuário autenticado (dono da biblioteca): cada usuário tem o seu próprio catálogo  
+**Fora de escopo:** cadastro de contas pela aplicação (as contas são criadas por comando, veja o README), compartilhamento de livros entre usuários, empréstimos, capa, integração com livrarias
 
 Relacionado: [diagrama de casos de uso](diagrama_caso_de_uso_salva_livros.png)
 
@@ -15,11 +15,12 @@ Relacionado: [diagrama de casos de uso](diagrama_caso_de_uso_salva_livros.png)
 | autor                 | sim         | texto não vazio                          |
 | categoria             | sim         | texto livre (ex.: Romance, Técnico)      |
 | editora               | não         |                                          |
-| isbn                  | não         | se informado, deve ser único no catálogo |
+| isbn                  | não         | se informado, deve ser único no catálogo do usuário |
 | id                    | gerado      | o usuário não informa na criação         |
 | createdAt / updatedAt | gerado      | o usuário não informa                    |
 
 
+- Todos os casos de uso a seguir exigem usuário autenticado e só enxergam os livros dele. Um livro de outro usuário é tratado como inexistente (*"Livro não encontrado."*).
 - Não há status de leitura nesta versão (“possuo / pretendo ler” fica só como contexto do produto).
 - Dois livros podem ter o mesmo título/autor se o ISBN for diferente ou ausente.
 - “Buscar livro” neste documento = filtrar a lista. Consultar o detalhe de um livro entra em **Listar** (UC05).
@@ -29,9 +30,34 @@ Relacionado: [diagrama de casos de uso](diagrama_caso_de_uso_salva_livros.png)
 | Situação | Mensagem para o usuário |
 | --- | --- |
 | título, autor ou categoria vazios | Por favor, informe título, autor e categoria. (Se só um campo faltar: Por favor, informe o título.) |
-| ISBN já usado por outro livro | Já existe um livro com esse ISBN. |
+| ISBN já usado por outro livro do usuário | Já existe um livro com esse ISBN. |
 | livro selecionado não está mais no catálogo | Livro não encontrado. |
 | busca ou listagem sem itens | Nenhum livro encontrado. (informativo, não é erro) |
+
+---
+
+## UC00 — Entrar no sistema
+
+**Objetivo:** identificar o usuário para que ele acesse o próprio catálogo.  
+**Pré-condição:** o usuário já possui uma conta (criada por comando, não pela aplicação).  
+**Pós-condição:** existe uma sessão ativa para o usuário.
+
+**Fluxo principal**
+
+1. O usuário informa login e senha.
+2. O sistema confere as credenciais e abre a sessão.
+3. O sistema leva o usuário ao catálogo.
+
+**Alternativas / erros**
+
+- 2a. Login inexistente ou senha incorreta  
+  O sistema não abre a sessão e informa:  
+  *"Login ou senha inválidos."*  
+  (A mensagem é a mesma nos dois casos, para não revelar quais logins existem.)
+- *a. Sessão ausente ou expirada ao usar qualquer outro caso de uso  
+  O sistema leva o usuário à tela de login.
+- *b. Sair  
+  O usuário encerra a sessão pelo botão "Sair" e volta à tela de login.
 
 ---
 

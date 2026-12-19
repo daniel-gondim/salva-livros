@@ -1,5 +1,12 @@
 # Plano: autenticação por login e senha, com uma lista de livros por usuário
 
+## Decisões tomadas
+- Modelo: livro ligado direto ao usuário.
+- Mecanismo: Spring Security com sessão por cookie (não JWT).
+- Cadastro fechado: as contas são criadas por um comando (`--criar-usuario`), então não existe `POST /auth/cadastro` e não há papel de administrador.
+- Livros já cadastrados: apagados na migração (`docs/migracao-autenticacao.sql`).
+- E2E: como as contas não podem ser criadas pela API, a suíte usa duas contas de teste informadas por variáveis de ambiente.
+
 ## Associar o livro ao usuário é má ideia?
 - Não para este projeto. Cada usuário cataloga os livros dele, com os dados como ele digitou; ligar `Livro` direto a `Usuario` é o modelo mais simples que atende isso.
 - Custo: o mesmo livro (mesmo ISBN) cadastrado por dois usuários vira duas linhas iguais no banco. Num catálogo pessoal isso é esperado, não é problema.

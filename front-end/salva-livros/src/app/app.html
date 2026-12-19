@@ -1,7 +1,13 @@
 <header class="app-header">
   <div class="conteudo">
     <a class="app-title" routerLink="/catalogo">Salva Livros</a>
-    <a class="botao botao-primario" routerLink="/catalogo/novo">Novo livro</a>
+    @if (auth.usuario(); as usuario) {
+      <div class="cabecalho-acoes">
+        <a class="botao botao-primario" routerLink="/catalogo/novo">Novo livro</a>
+        <span class="usuario">{{ usuario.login }}</span>
+        <button type="button" class="botao" (click)="sair()">Sair</button>
+      </div>
+    }
   </div>
 </header>
 

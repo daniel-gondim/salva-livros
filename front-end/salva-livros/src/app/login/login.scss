@@ -1,0 +1,29 @@
+.cartao {
+  max-width: 24rem;
+  padding: 1.5rem;
+  background: var(--cor-superficie);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 1rem;
+
+  label {
+    margin-bottom: 0.3rem;
+    font-weight: 600;
+  }
+}
+
+.erro-campo {
+  color: var(--cor-perigo);
+  font-size: 0.85rem;
+  margin-top: 0.25rem;
+}
+
+.acoes {
+  display: flex;
+  margin-top: 0.5rem;
+}

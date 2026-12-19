@@ -1,0 +1,29 @@
+<h2>Entrar</h2>
+
+@if (erro()) {
+  <p class="mensagem mensagem-erro" role="alert">{{ erro() }}</p>
+}
+
+<form class="cartao" [formGroup]="form" (ngSubmit)="onSubmit()">
+  <div class="campo">
+    <label for="login">Login</label>
+    <input id="login" type="text" formControlName="login" autocomplete="username" />
+    @if (form.controls.login.invalid && form.controls.login.touched) {
+      <span class="erro-campo">Informe o login.</span>
+    }
+  </div>
+
+  <div class="campo">
+    <label for="senha">Senha</label>
+    <input id="senha" type="password" formControlName="senha" autocomplete="current-password" />
+    @if (form.controls.senha.invalid && form.controls.senha.touched) {
+      <span class="erro-campo">Informe a senha.</span>
+    }
+  </div>
+
+  <div class="acoes">
+    <button type="submit" class="botao botao-primario" [disabled]="entrando()">
+      {{ entrando() ? 'Entrando...' : 'Entrar' }}
+    </button>
+  </div>
+</form>

@@ -95,16 +95,34 @@ A API ficará disponível em `http://localhost:8080`.
 
 ### Contas de usuário
 
-O cadastro é fechado: não existe rota para criar conta. As contas são criadas por um comando, com a aplicação parada (ele não sobe o servidor). A senha vem da variável `NOVA_SENHA`, para não ficar na linha de comando nem no histórico do terminal; ela precisa ter de 8 a 72 bytes:
+O cadastro é fechado: não existe rota para criar conta nem tela de cadastro. Cada conta é criada por um comando, executado no terminal, na raiz do projeto. Esse comando não sobe o servidor; ele só grava a conta no banco e termina.
 
-```bash
-read -s -p "Senha da nova conta: " NOVA_SENHA
-export NOVA_SENHA
-./gradlew bootRun --args="--criar-usuario=maria --spring.main.web-application-type=none"
-unset NOVA_SENHA
-```
+Antes, confira que a variável `DB_PASSWORD` (a senha do PostgreSQL, veja [Preparar o banco de dados](#preparar-o-banco-de-dados)) está definida no terminal. Para criar a conta, siga os três passos:
 
-O comando recusa login repetido ou em branco e senha fora desse tamanho.
+1. **Digite a senha da nova conta quando o terminal pedir.** A senha da conta é a que a pessoa usará para entrar no sistema, e não a do banco. Ela precisa ter de 8 a 72 bytes e não aparece na tela enquanto você digita:
+
+   ```bash
+   read -s -p "Senha da nova conta: " NOVA_SENHA
+   export NOVA_SENHA
+   ```
+
+   O terminal fica esperando: digite a senha e pressione Enter. Ela fica guardada na variável `NOVA_SENHA` só neste terminal, por isso não aparece na linha de comando nem no histórico.
+
+2. **Crie a conta**, trocando `maria` pelo login desejado (a parte `--criar-usuario=maria`):
+
+   ```bash
+   ./gradlew bootRun --args="--criar-usuario=maria --spring.main.web-application-type=none"
+   ```
+
+   Se deu certo, a saída termina com `Usuário "maria" criado.`
+
+3. **Apague a senha do terminal**:
+
+   ```bash
+   unset NOVA_SENHA
+   ```
+
+Para criar outra conta, repita os três passos com outro login. O comando recusa login repetido ou em branco e senha fora do tamanho permitido, e diz o motivo. Por padrão a conta é gravada no banco `salvalivros`; para outro banco (como o `salvalivros_test`), defina `DB_URL` antes, como na seção [Testes](#testes).
 
 **Se o banco já existia antes da autenticação**, rode uma vez, com o backend parado, o script [`docs/migracao-autenticacao.sql`](docs/migracao-autenticacao.sql). Ele **apaga todos os livros** (cada livro passa a exigir um dono) e remove a antiga regra de ISBN único no sistema todo.
 

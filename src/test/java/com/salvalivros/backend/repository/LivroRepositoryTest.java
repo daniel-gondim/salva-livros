@@ -193,4 +193,14 @@ class LivroRepositoryTest {
         assertNull(livroRepository.findByIdAndUsuarioLogin(semIsbn1.getId(), "maria").orElseThrow().getIsbn());
         assertNull(livroRepository.findByIdAndUsuarioLogin(semIsbn2.getId(), "maria").orElseThrow().getIsbn());
     }
+
+    @Test
+    void devePermitirLivroSemEditora() {
+        Livro semEditora = criaLivro();
+        semEditora.setEditora(null);
+
+        livroRepository.save(semEditora);
+
+        assertNull(livroRepository.findByIdAndUsuarioLogin(semEditora.getId(), "maria").orElseThrow().getEditora());
+    }
 }

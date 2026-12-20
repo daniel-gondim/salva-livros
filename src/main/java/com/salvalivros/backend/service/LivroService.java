@@ -37,16 +37,17 @@ public class LivroService {
         livro.setTitulo(livroRequest.getTitulo());
         livro.setAutor(livroRequest.getAutor());
         livro.setCategoria(livroRequest.getCategoria());
-        livro.setEditora(livroRequest.getEditora());
-        livro.setIsbn(normalizaIsbn(livroRequest.getIsbn()));
+        livro.setEditora(emBrancoViraNulo(livroRequest.getEditora()));
+        livro.setIsbn(emBrancoViraNulo(livroRequest.getIsbn()));
         Livro livroSalvo = salvarOuRecusarIsbnDuplicado(livro);
         LivroResponse livroResponse = criaLivroResponse(livroSalvo);
         return livroResponse;
     }
 
-    // ISBN em branco significa "sem ISBN": vira null, para vários livros do mesmo usuário poderem não ter um.
-    private static String normalizaIsbn(String isbn) {
-        return isbn == null || isbn.isBlank() ? null : isbn;
+    // Campo opcional em branco significa "não informado": vira null. No ISBN isso também deixa vários
+    // livros do mesmo usuário ficarem sem ele; na editora evita misturar "" e null no banco.
+    private static String emBrancoViraNulo(String valor) {
+        return valor == null || valor.isBlank() ? null : valor;
     }
 
     private Livro salvarOuRecusarIsbnDuplicado(Livro livro) {
@@ -117,8 +118,8 @@ public class LivroService {
             livro.setTitulo(livroRequest.getTitulo());
             livro.setAutor(livroRequest.getAutor());
             livro.setCategoria(livroRequest.getCategoria());
-            livro.setEditora(livroRequest.getEditora());
-            livro.setIsbn(normalizaIsbn(livroRequest.getIsbn()));
+            livro.setEditora(emBrancoViraNulo(livroRequest.getEditora()));
+            livro.setIsbn(emBrancoViraNulo(livroRequest.getIsbn()));
             Livro livroAtualizado = salvarOuRecusarIsbnDuplicado(livro);
             return criaLivroResponse(livroAtualizado);
         }

@@ -71,6 +71,20 @@ test.describe('Catálogo de livros', () => {
     await expect(listaLivros.celulasDoLivro(dados.titulo)).toHaveText(valoresDaLinha(dados));
   });
 
+  test('deve cadastrar um livro só com os campos obrigatórios', async ({ page }) => {
+    const minimo = { ...criarDadosLivro('-minimo'), editora: '', isbn: '' };
+    const cadastroLivro = new CadastroLivroPage(page);
+    const listaLivros = new ListaLivrosPage(page);
+
+    await cadastroLivro.cadastrar(minimo);
+    await expect(page).toHaveURL(/\/catalogo$/);
+    await expect(listaLivros.celulasDoLivro(minimo.titulo)).toHaveText(valoresDaLinha(minimo));
+
+    await listaLivros.irParaEditar(minimo.titulo);
+    await expect(cadastroLivro.campos.editora).toHaveValue('');
+    await expect(cadastroLivro.campos.isbn).toHaveValue('');
+  });
+
   test('deve listar os livros cadastrados', async ({ page }) => {
     const primeiroLivro = criarDadosLivro('-primeiro');
     const segundoLivro = criarDadosLivro('-segundo');

@@ -128,6 +128,8 @@ Para criar outra conta, repita os três passos com outro login. O comando recusa
 
 **Se o banco existia antes do ISBN opcional**, rode também, uma vez e com o backend parado, [`docs/migracao-isbn-opcional.sql`](docs/migracao-isbn-opcional.sql): ele torna a coluna `isbn` opcional e converte os ISBNs vazios em nulos. Esse não apaga nada.
 
+**Se o banco existia antes da editora opcional**, faça o mesmo com [`docs/migracao-editora-opcional.sql`](docs/migracao-editora-opcional.sql) (torna a coluna `editora` opcional e converte as vazias em nulas). Sem ela, cadastrar um livro sem editora dá erro `500`. Bancos novos não precisam de nenhuma das migrações.
+
 ## Produção (Docker)
 
 O `Dockerfile` da raiz gera **uma imagem só**: o Angular compilado vai dentro do jar do Spring Boot, que serve a tela e a API na mesma porta (sem proxy e sem CORS). Para testar localmente:

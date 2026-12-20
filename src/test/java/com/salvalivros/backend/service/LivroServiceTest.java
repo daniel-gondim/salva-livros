@@ -263,6 +263,40 @@ class LivroServiceTest {
         assertNull(livroSalvo.getValue().getIsbn());
     }
 
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void deveGravarEditoraEmBrancoComoNulaAoCriar(String editoraEmBranco) {
+        usuarioMariaExiste();
+        when(livroRepository.save(any())).thenAnswer(invocacao -> invocacao.getArgument(0));
+        LivroRequest livroRequest = criaLivroRequest();
+        livroRequest.setEditora(editoraEmBranco);
+
+        LivroResponse livroResponse = livroService.salvarLivro(livroRequest, LOGIN);
+
+        ArgumentCaptor<Livro> livroSalvo = ArgumentCaptor.forClass(Livro.class);
+        verify(livroRepository).save(livroSalvo.capture());
+        assertNull(livroSalvo.getValue().getEditora());
+        assertNull(livroResponse.getEditora());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void deveGravarEditoraEmBrancoComoNulaAoAtualizar(String editoraEmBranco) {
+        Livro existente = criaLivro();
+        when(livroRepository.findByIdAndUsuarioLogin(80L, LOGIN)).thenReturn(Optional.of(existente));
+        when(livroRepository.save(any())).thenAnswer(invocacao -> invocacao.getArgument(0));
+        LivroRequest livroRequest = criaLivroRequest();
+        livroRequest.setEditora(editoraEmBranco);
+
+        livroService.atualizarLivro(80L, livroRequest, LOGIN);
+
+        ArgumentCaptor<Livro> livroSalvo = ArgumentCaptor.forClass(Livro.class);
+        verify(livroRepository).save(livroSalvo.capture());
+        assertNull(livroSalvo.getValue().getEditora());
+    }
+
     @Test
     void deveRecusarIsbnDuplicadoAoCriarComConflito() {
         usuarioMariaExiste();

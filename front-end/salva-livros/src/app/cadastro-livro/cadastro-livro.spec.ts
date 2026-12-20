@@ -137,6 +137,14 @@ describe('CadastroLivro', () => {
       expect(valoresDoFormulario()).toEqual({ ...dados, isbn: '' });
     });
 
+    it('deve abrir com o campo editora vazio quando o livro não tem editora', async () => {
+      await abrir('7');
+      http.expectOne('/livros/7').flush({ id: 7, ...dados, editora: null });
+      await fixture.whenStable();
+
+      expect(valoresDoFormulario()).toEqual({ ...dados, editora: '' });
+    });
+
     it('deve avisar que o ISBN já existe quando a atualização responde 409', async () => {
       await abrir('7');
       http.expectOne('/livros/7').flush({ id: 7, ...dados });

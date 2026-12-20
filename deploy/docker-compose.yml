@@ -1,0 +1,54 @@
+# Sistema completo numa máquina só: Postgres + aplicação + Caddy (HTTPS automático).
+# Uso (dentro de deploy/, com o arquivo .env criado a partir do .env.example):
+#   docker compose up -d --build
+name: salvalivros
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: salvalivros
+      POSTGRES_USER: salvalivros
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no arquivo .env}
+    volumes:
+      - dados-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U salvalivros -d salvalivros"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # Sem "ports": o banco só é alcançável pela aplicação, dentro da rede do Compose.
+
+  app:
+    build: ..
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/salvalivros
+      DB_USERNAME: salvalivros
+      DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no arquivo .env}
+    # Sem "ports": quem recebe o tráfego de fora é o Caddy.
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMINIO: ${DOMINIO:?defina DOMINIO no arquivo .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Guardam os certificados HTTPS; sem eles, cada reinício pediria um novo.
+      - dados-caddy:/data
+      - config-caddy:/config
+
+volumes:
+  dados-postgres:
+  dados-caddy:
+  config-caddy:

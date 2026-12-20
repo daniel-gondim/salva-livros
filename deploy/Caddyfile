@@ -1,0 +1,7 @@
+# O Caddy obtém e renova o certificado HTTPS sozinho para o domínio abaixo
+# (que precisa apontar para o IP desta máquina, com as portas 80 e 443 abertas).
+# Com DOMINIO=localhost ele usa um certificado local, bom para testar.
+{$DOMINIO} {
+	# Já envia X-Forwarded-For/Proto, que a aplicação usa para saber que o acesso é HTTPS.
+	reverse_proxy app:8080
+}

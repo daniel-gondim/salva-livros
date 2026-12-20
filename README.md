@@ -148,6 +148,38 @@ Pontos de atenção:
 - As contas são criadas pelo comando `--criar-usuario` (veja [Contas de usuário](#contas-de-usuário)), apontando `DB_URL` para o banco de produção.
 - Ao criar uma rota nova no Angular (`app.routes.ts`), registre-a também em `config/SpaConfig`; senão, recarregar a página nela dá `404`.
 
+### Hospedagem própria (VM com Docker Compose)
+
+Para uma máquina sua (uma VPS, ou a gratuita da Oracle Cloud), a pasta [`deploy/`](deploy) sobe tudo junto: Postgres, a aplicação e o [Caddy](https://caddyserver.com), que obtém e renova o certificado HTTPS sozinho. Só o Caddy fica exposto na internet (portas 80 e 443); o banco não tem porta publicada.
+
+1. Aponte um domínio (registro `A`) para o IP da máquina e libere as portas 80 e 443 no firewall dela (na Oracle, também na lista de segurança da rede).
+2. Instale o Docker com o plugin Compose e clone o projeto na máquina.
+3. Crie o arquivo de configuração e preencha `DOMINIO` e `DB_PASSWORD` (o `.env` não vai para o git):
+   ```bash
+   cd deploy
+   cp .env.example .env
+   nano .env
+   ```
+4. Suba tudo (a primeira vez compila a imagem e demora alguns minutos):
+   ```bash
+   docker compose up -d --build
+   ```
+5. Crie a sua conta (a senha é digitada no terminal, como em [Contas de usuário](#contas-de-usuário)):
+   ```bash
+   read -s -p "Senha da nova conta: " NOVA_SENHA; export NOVA_SENHA
+   docker compose run --rm -e NOVA_SENHA app --criar-usuario=maria --spring.main.web-application-type=none
+   unset NOVA_SENHA
+   ```
+
+Rotina:
+- **Atualizar** para uma versão nova: `git pull` e `docker compose up -d --build`, dentro de `deploy/`.
+- **Backup** do banco (rode todo dia, por exemplo no `cron`, e **copie o arquivo para fora da máquina**, senão perder a máquina é perder tudo):
+  ```bash
+  docker compose exec -T db pg_dump -U salvalivros salvalivros | gzip > backup-$(date +%F).sql.gz
+  ```
+- **Restaurar** um backup: `gunzip -c backup-AAAA-MM-DD.sql.gz | docker compose exec -T db psql -U salvalivros salvalivros`, com o banco vazio.
+- Para testar na sua máquina, use `DOMINIO=localhost` no `.env` e abra `https://localhost` (o navegador avisará do certificado local).
+
 ## Experimentar a API
 
 Com a aplicação em execução e uma conta criada, entre guardando os cookies em um arquivo. A primeira chamada devolve o cookie `XSRF-TOKEN`, que o `POST` seguinte envia no cabeçalho:

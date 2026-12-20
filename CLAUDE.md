@@ -1,7 +1,5 @@
 # CLAUDE.md
 
-Este arquivo fornece orientação ao Claude Code (claude.ai/code) ao trabalhar com código neste repositório.
-
 ## Visão geral do projeto
 
 Salva Livros é um sistema pessoal para catalogar livros. A raiz do repositório é o backend em Spring Boot; o frontend em Angular fica em `front-end/salva-livros/` (consome a API do backend pelo proxy de desenvolvimento `proxy.conf.json`, rotas `/livros` e `/auth`). O README.md (em português) é a fonte canônica de detalhes de instalação/uso; este arquivo foca no que é necessário para fazer alterações no código.
@@ -58,7 +56,7 @@ API CRUD de um único recurso, `Livro`, organizada nas camadas convencionais do 
 
 Não existe uma classe de exception-handler/advice — o `ResponseStatusException` lançado pelo service é o mecanismo pelo qual os 404s chegam até a camada de controller.
 
-A configuração fica em `src/main/resources/application.properties`; `spring.jpa.hibernate.ddl-auto=update` significa que o schema é migrado automaticamente a partir da entidade na inicialização (sem Flyway/Liquibase). Como o `update` não remove constraints antigas nem preenche colunas obrigatórias em tabelas com dados, bancos criados antes da autenticação precisam rodar `docs/migracao-autenticacao.sql` uma vez (ele apaga os livros), e os criados antes dos campos opcionais, `docs/migracao-isbn-opcional.sql` e `docs/migracao-editora-opcional.sql` (removem o NOT NULL de `isbn` e de `editora`).
+A configuração fica em `src/main/resources/application.properties`; `spring.jpa.hibernate.ddl-auto=update` significa que o schema é migrado automaticamente a partir da entidade na inicialização (sem Flyway/Liquibase). O `update` não ajusta constraints de bancos já existentes; para esses, há scripts em `docs/` (veja "Migrações de bancos antigos" no README).
 
 ## Convenções de teste
 

@@ -124,6 +124,10 @@ Antes, confira que a variável `DB_PASSWORD` (a senha do PostgreSQL, veja [Prepa
 
 Para criar outra conta, repita os três passos com outro login. O comando recusa login repetido ou em branco e senha fora do tamanho permitido, e diz o motivo. Por padrão a conta é gravada no banco `salvalivros`; para outro banco, defina `DB_URL` antes.
 
+### Migrações de bancos antigos
+
+O `ddl-auto=update` cria o schema de um banco novo, mas não remove constraints nem relaxa colunas de um banco que já existia. Bancos novos não precisam de nenhum dos scripts abaixo; os antigos precisam, na ordem, com o backend parado.
+
 **Se o banco já existia antes da autenticação**, rode uma vez, com o backend parado, o script [`docs/migracao-autenticacao.sql`](docs/migracao-autenticacao.sql). Ele **apaga todos os livros** (cada livro passa a exigir um dono) e remove a antiga regra de ISBN único no sistema todo.
 
 **Se o banco existia antes do ISBN opcional**, rode também, uma vez e com o backend parado, [`docs/migracao-isbn-opcional.sql`](docs/migracao-isbn-opcional.sql): ele torna a coluna `isbn` opcional e converte os ISBNs vazios em nulos. Esse não apaga nada.

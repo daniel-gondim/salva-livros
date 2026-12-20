@@ -122,7 +122,7 @@ Antes, confira que a variável `DB_PASSWORD` (a senha do PostgreSQL, veja [Prepa
    unset NOVA_SENHA
    ```
 
-Para criar outra conta, repita os três passos com outro login. O comando recusa login repetido ou em branco e senha fora do tamanho permitido, e diz o motivo. Por padrão a conta é gravada no banco `salvalivros`; para outro banco (como o `salvalivros_test`), defina `DB_URL` antes, como na seção [Testes](#testes).
+Para criar outra conta, repita os três passos com outro login. O comando recusa login repetido ou em branco e senha fora do tamanho permitido, e diz o motivo. Por padrão a conta é gravada no banco `salvalivros`; para outro banco, defina `DB_URL` antes.
 
 **Se o banco já existia antes da autenticação**, rode uma vez, com o backend parado, o script [`docs/migracao-autenticacao.sql`](docs/migracao-autenticacao.sql). Ele **apaga todos os livros** (cada livro passa a exigir um dono) e remove a antiga regra de ISBN único no sistema todo.
 
@@ -231,16 +231,15 @@ Essas classes estão em `src/main/java/com/salvalivros/backend/`, nas pastas `co
 
 ## Testes
 
-Os testes de integração usam a conexão PostgreSQL configurada, e os testes de repository apagam os livros da tabela antes de cada teste. **Use um banco de teste separado** para não afetar seus dados. Crie, por exemplo, `salvalivros_test`:
+Os testes de repository apagam os livros e usuários das tabelas antes de cada teste. Por isso a suíte **sempre usa o banco `salvalivros_test`**: um inicializador só dos testes (`BancoDeTestesInitializer`) fixa essa URL, no Gradle e na IDE, mesmo que `DB_URL` esteja definida no seu terminal. Crie esse banco uma vez:
 
 ```sql
 CREATE DATABASE salvalivros_test;
 ```
 
-Os testes de controller verificam respostas HTTP e validações; os de service verificam a lógica da aplicação; e os de repository verificam o acesso ao banco. No terminal Bash em que definiu `DB_PASSWORD`, aponte `DB_URL` para o banco de teste e execute a suíte:
+Os testes de controller verificam respostas HTTP e validações; os de service verificam a lógica da aplicação; e os de repository verificam o acesso ao banco. No terminal Bash em que definiu `DB_PASSWORD`, execute a suíte (não é preciso definir `DB_URL`):
 
 ```bash
-export DB_URL=jdbc:postgresql://localhost:5432/salvalivros_test
 ./gradlew test
 ```
 

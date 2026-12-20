@@ -8,16 +8,15 @@ Salva Livros é um sistema pessoal para catalogar livros. A raiz do repositório
 
 ## Backend (raiz) — comandos
 
-Requer JDK 17 e uma instância do PostgreSQL em execução. A senha do banco é lida da variável de ambiente `DB_PASSWORD` (nunca a coloque em `application.properties`); opcionalmente sobrescreva `DB_URL` / `DB_USERNAME`.
+Requer JDK 17 e uma instância do PostgreSQL em execução. A senha do banco é lida da variável de ambiente `DB_PASSWORD` (nunca a coloque em `application.properties`); opcionalmente sobrescreva `DB_URL` / `DB_USERNAME`. O banco padrão da aplicação é o `salvalivros`; já os testes sempre usam o descartável `salvalivros_test`, ignorando `DB_URL` (veja "Convenções de teste").
 
 ```bash
 # executa a aplicação (http://localhost:8080)
 export DB_PASSWORD=...
 ./gradlew bootRun
 
-# executa toda a suíte de testes — aponte DB_URL para um banco de testes descartável antes,
-# já que os testes de repository apagam a tabela livro antes de cada teste
-export DB_URL=jdbc:postgresql://localhost:5432/salvalivros_test
+# executa toda a suíte de testes — sempre no banco salvalivros_test (fixado pelo BancoDeTestesInitializer),
+# que os testes de repository esvaziam (tabelas livro e usuario) antes de cada teste
 ./gradlew test
 
 # executa uma única classe/método de teste
@@ -67,7 +66,7 @@ Existem três camadas de teste por funcionalidade, todas em `src/test/java/com/s
 
 - `controller/LivroControllerTest` e `controller/AuthControllerTest` — nível HTTP, verificam códigos de status, validação e segurança. Importam `SecurityConfig` e usam `@WithMockUser`; as escritas precisam de `.with(csrf())`.
 - `service/LivroServiceTest` e `service/UsuarioServiceTest` — testes unitários da lógica de negócio.
-- `repository/LivroRepositoryTest` e `repository/UsuarioRepositoryTest` — usam o banco PostgreSQL real configurado e **apagam todas as linhas de `livro` e `usuario` antes de cada teste**. Sempre aponte `DB_URL` para um banco descartável antes de rodar `./gradlew test`; o hook `.claude/hooks/guard-db.sh` barra o Claude de rodar os testes com um `DB_URL` que não termine em `_test`.
+- `repository/LivroRepositoryTest` e `repository/UsuarioRepositoryTest` — usam o banco PostgreSQL real configurado e **apagam todas as linhas de `livro` e `usuario` antes de cada teste**. O `BancoDeTestesInitializer` (registrado em `src/test/resources/META-INF/spring.factories`) fixa `spring.datasource.url` para `salvalivros_test` em todo teste que sobe o contexto, então a suíte nunca toca o banco real, nem com `DB_URL` definida, seja pelo Gradle ou pela IDE; o teste `deveUsarSempreOBancoDeTestes` falha se essa trava deixar de valer.
 
 ## Estrutura do frontend
 

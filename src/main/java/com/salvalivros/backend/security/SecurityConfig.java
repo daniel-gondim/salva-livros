@@ -56,7 +56,10 @@ public class SecurityConfig {
                             // Respostas de erro (ex.: o 403 do CSRF) são encaminhadas para /error; se ele
                             // exigisse login, o visitante anônimo receberia 401 no lugar do erro real.
                             .requestMatchers("/error").permitAll()
-                            .anyRequest().authenticated())
+                            // A API exige login. O resto é a própria tela (HTML, JS e CSS do Angular),
+                            // que precisa carregar antes de o usuário entrar.
+                            .requestMatchers("/livros/**", "/auth/**").authenticated()
+                            .anyRequest().permitAll())
                     .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                     .logout(logout -> logout
                             .logoutUrl("/auth/logout")

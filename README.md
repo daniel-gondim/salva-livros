@@ -128,6 +128,26 @@ Para criar outra conta, repita os três passos com outro login. O comando recusa
 
 **Se o banco existia antes do ISBN opcional**, rode também, uma vez e com o backend parado, [`docs/migracao-isbn-opcional.sql`](docs/migracao-isbn-opcional.sql): ele torna a coluna `isbn` opcional e converte os ISBNs vazios em nulos. Esse não apaga nada.
 
+## Produção (Docker)
+
+O `Dockerfile` da raiz gera **uma imagem só**: o Angular compilado vai dentro do jar do Spring Boot, que serve a tela e a API na mesma porta (sem proxy e sem CORS). Para testar localmente:
+
+```bash
+docker build -t salva-livros .
+docker run --rm -p 8080:8080 \
+  -e DB_URL=jdbc:postgresql://HOST:5432/BANCO \
+  -e DB_USERNAME=USUARIO \
+  -e DB_PASSWORD \
+  salva-livros
+```
+
+(`-e DB_PASSWORD`, sem valor, repassa a variável do seu terminal e evita deixar a senha na linha de comando.) A imagem ativa o perfil `prod` ([`application-prod.properties`](src/main/resources/application-prod.properties)): cookie de sessão `Secure`, log de SQL desligado e porta lida de `PORT`. Esse perfil espera HTTPS na frente da aplicação, que é o que as hospedagens (Render, Fly.io) fornecem; sem HTTPS, o navegador não guarda o cookie de login.
+
+Pontos de atenção:
+- As tabelas são criadas na primeira subida por `ddl-auto=update`. Bancos com dados antigos precisam das migrações em `docs/`.
+- As contas são criadas pelo comando `--criar-usuario` (veja [Contas de usuário](#contas-de-usuário)), apontando `DB_URL` para o banco de produção.
+- Ao criar uma rota nova no Angular (`app.routes.ts`), registre-a também em `config/SpaConfig`; senão, recarregar a página nela dá `404`.
+
 ## Experimentar a API
 
 Com a aplicação em execução e uma conta criada, entre guardando os cookies em um arquivo. A primeira chamada devolve o cookie `XSRF-TOKEN`, que o `POST` seguinte envia no cabeçalho:

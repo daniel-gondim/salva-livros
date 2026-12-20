@@ -1,0 +1,14 @@
+.git
+.gradle
+.idea
+build
+bin
+htmlReport
+docs
+*.md
+front-end/salva-livros/node_modules
+front-end/salva-livros/dist
+front-end/salva-livros/.angular
+front-end/salva-livros/e2e
+front-end/salva-livros/playwright-report
+front-end/salva-livros/test-results

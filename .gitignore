@@ -38,3 +38,7 @@ out/
 .idea/
 /.gitignore
 /.gitattributes
+
+### Frontend compilado (copiado pelo Dockerfile) ###
+src/main/resources/static/*
+!src/main/resources/static/.gitkeep

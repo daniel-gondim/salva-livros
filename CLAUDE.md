@@ -48,8 +48,9 @@ API CRUD de um único recurso, `Livro`, organizada nas camadas convencionais do 
 
 - `controller/LivroController` — endpoints REST sob `/livros` (POST, GET, GET/{id}, PUT/{id}, DELETE/{id}); todos exigem login e repassam o login do usuário (`autenticacao.getName()`) ao service. Erros de validação viram `400` (via `@Valid` em `LivroRequest`); recursos inexistentes são lançados como `ResponseStatusException(HttpStatus.NOT_FOUND)` a partir da camada de serviço, não do controller.
 - `controller/AuthController` — `POST /auth/login` e `GET /auth/eu`; o logout (`POST /auth/logout`) é do Spring Security. Login inexistente e senha errada dão o mesmo `401`.
-- `security/SecurityConfig` — Spring Security com sessão por cookie e CSRF ligado (cookie `XSRF-TOKEN`, cabeçalho `X-XSRF-TOKEN`; o `CsrfCookieFilter` faz o cookie ir já na primeira resposta). Sem login, `401`. A parte web é condicional para o comando de criar usuário rodar sem servidor.
+- `security/SecurityConfig` — Spring Security com sessão por cookie e CSRF ligado (cookie `XSRF-TOKEN`, cabeçalho `X-XSRF-TOKEN`; o `CsrfCookieFilter` faz o cookie ir já na primeira resposta). Sem login, `401`. A parte web é condicional para o comando de criar usuário rodar sem servidor. Só `/livros/**` e `/auth/**` exigem login; o resto (arquivos do Angular) é público, para a tela carregar antes do login.
 - `model/Usuario`, `repository/UsuarioRepository`, `service/UsuarioService`, `service/UsuarioDetailsService` — contas com senha em hash BCrypt. **O cadastro é fechado:** não há rota para criar conta; `config/CriarUsuarioRunner` cria pelo comando `--criar-usuario=<login>` (senha na variável `NOVA_SENHA`; veja o README).
+- `config/SpaConfig` — devolve o `index.html` nas rotas do Angular (`/login`, `/catalogo/**`) para recarregar a página não dar 404; rota nova no `app.routes.ts` precisa entrar aqui.
 - `dto/LivroRequest` — payload de entrada; `titulo`, `autor`, `categoria` são `@NotBlank` e obrigatórios tanto na criação quanto na atualização. `PUT` é uma substituição completa, então quem chama precisa reenviar os campos obrigatórios mesmo alterando apenas um deles.
 - `dto/LivroResponse` — payload de saída, montado campo a campo em `LivroService` (sem biblioteca de mapeamento).
 - `service/LivroService` — concentra toda a lógica de negócio; converte manualmente entre `LivroRequest`/`Livro`/`LivroResponse` e é o único lugar que lança `404`s. Todo método recebe o login do usuário e só enxerga os livros dele: o livro de outro usuário cai no mesmo `404` de livro inexistente. Violação de unicidade (SQLState 23505) ao salvar vira `409` "Já existe um livro com esse ISBN."; qualquer outro erro de integridade propaga.
@@ -71,6 +72,10 @@ Existem três camadas de teste por funcionalidade, todas em `src/test/java/com/s
 ## Estrutura do frontend
 
 Aplicação Angular com componentes standalone (sem NgModules). `app.routes.ts` define `/login` e as rotas do catálogo (`/catalogo`, `/catalogo/novo`, `/catalogo/:id/editar`), estas protegidas por `auth/auth.guard.ts`. `auth/nao-autorizado.interceptor.ts` leva ao login qualquer `401` fora de `/auth`, e `services/auth.service.ts` guarda o usuário logado num signal. `cadastro-livro/` é um componente de formulário usando `ReactiveFormsModule`, com campos espelhando `Livro`/`LivroRequest` do backend (titulo, autor, categoria, editora, isbn); salva e carrega livros pelo `LivroService`.
+
+## Produção
+
+O `Dockerfile` gera uma imagem única: compila o Angular (`npm run build`) e o copia para `src/main/resources/static` (ignorado pelo git) antes do `bootJar`, de modo que o Spring Boot serve tela e API na mesma porta. Ativa o perfil `prod` (`application-prod.properties`: cookie `Secure`, `show-sql` desligado, `PORT`). Rodando fora do Docker, `./gradlew build` **não** inclui o frontend.
 
 ## Diversos
 

@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { BrowserContext, expect, test } from '@playwright/test';
+import { livrosDaApi } from './fixtures/api-livros';
 import { outroUsuarioDeTeste, usuarioDeTeste } from './fixtures/credenciais';
 import { criarDadosLivro, valoresDaLinha } from './fixtures/livro-test-data';
 import { CabecalhoPage } from './pages/cabecalho.page';
@@ -51,6 +52,59 @@ test.describe('Autenticação', () => {
 
     await page.goto('/catalogo');
     await expect(page).toHaveURL(/\/login$/);
+  });
+});
+
+test.describe('Sessão expirada', () => {
+  // Só o cookie da sessão some, como no vencimento real; o XSRF-TOKEN permanece. Apagar todos os
+  // cookies faria a escrita ser recusada por CSRF (403) antes de a autenticação ser avaliada, e o
+  // sistema só leva ao login nos casos de 401.
+  async function expirarSessao(contexto: BrowserContext): Promise<void> {
+    await contexto.clearCookies({ name: 'JSESSIONID' });
+  }
+
+  test('deve voltar ao login ao recarregar a página com a sessão expirada', async ({ page, context }) => {
+    await new LoginPage(page).entrar(usuarioDeTeste());
+    await expect(page).toHaveURL(/\/catalogo$/);
+
+    await expirarSessao(context);
+    await page.reload();
+
+    await expect(page).toHaveURL(/\/login$/);
+    await page.goto('/catalogo');
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test('deve voltar ao login e não gravar o livro quando a sessão expira durante o cadastro', async ({ page, context }) => {
+    const controle = criarDadosLivro('-controle');
+    const dados = criarDadosLivro();
+    const cadastroLivro = new CadastroLivroPage(page);
+    const listaLivros = new ListaLivrosPage(page);
+    await new LoginPage(page).entrar(usuarioDeTeste());
+    await expect(page).toHaveURL(/\/catalogo$/);
+    // Livro de controle, gravado antes da expiração: prova depois que a consulta devolve dados.
+    await cadastroLivro.cadastrar(controle);
+    await expect(page).toHaveURL(/\/catalogo$/);
+
+    // Navegação interna, sem recarregar: o Angular ainda acha que há alguém logado.
+    await listaLivros.irParaNovoLivro();
+    await expect(page).toHaveURL(/\/catalogo\/novo$/);
+    await cadastroLivro.preencher(dados);
+    await expirarSessao(context);
+    await cadastroLivro.salvar();
+
+    await expect(page).toHaveURL(/\/login$/);
+
+    // Entrando de novo, o livro não pode ter sido gravado. O de controle aparece na lista, o que
+    // garante que a ausência do outro vem de a listagem estar funcionando.
+    await new LoginPage(page).entrar(usuarioDeTeste());
+    await expect(page).toHaveURL(/\/catalogo$/);
+    await expect(listaLivros.celulasDoLivro(controle.titulo)).toHaveText(valoresDaLinha(controle));
+    await expect(listaLivros.linhaDoLivro(dados.titulo)).toHaveCount(0);
+
+    const livros = await livrosDaApi(page.request);
+    expect(livros.map((livro) => livro.titulo)).toContain(controle.titulo);
+    expect(livros.filter((livro) => livro.titulo === dados.titulo || livro.isbn === dados.isbn)).toEqual([]);
   });
 });
 
@@ -148,17 +202,28 @@ test.describe('Catálogo de livros', () => {
     await expect(listaLivros.linhaDoLivro(dados.titulo)).toHaveCount(0);
   });
 
-  test('deve excluir um livro', async ({ page }) => {
+  test('deve excluir um livro e manter os demais', async ({ page }) => {
     const dados = criarDadosLivro();
+    const controle = criarDadosLivro('-controle');
     const cadastroLivro = new CadastroLivroPage(page);
     const listaLivros = new ListaLivrosPage(page);
 
+    await cadastroLivro.cadastrar(controle);
+    await expect(page).toHaveURL(/\/catalogo$/);
     await cadastroLivro.cadastrar(dados);
+    await expect(page).toHaveURL(/\/catalogo$/);
     await expect(listaLivros.celulasDoLivro(dados.titulo)).toHaveText(valoresDaLinha(dados));
 
     await listaLivros.excluir(dados.titulo);
 
+    // O livro de controle continua na lista: a ausência do excluído não vem de uma lista quebrada
+    // ou vazia, e a exclusão não levou outros livros junto.
+    await expect(listaLivros.celulasDoLivro(controle.titulo)).toHaveText(valoresDaLinha(controle));
     await expect(listaLivros.linhaDoLivro(dados.titulo)).toHaveCount(0);
+
+    const livros = await livrosDaApi(page.request);
+    expect(livros.map((livro) => livro.titulo)).toContain(controle.titulo);
+    expect(livros.filter((livro) => livro.titulo === dados.titulo || livro.isbn === dados.isbn)).toEqual([]);
   });
 });
 
@@ -175,11 +240,18 @@ test.describe('Livros por usuário', () => {
     await new LoginPage(paginaDoOutro).entrar(outroUsuarioDeTeste());
     await expect(paginaDoOutro).toHaveURL(/\/catalogo$/);
 
+    // O outro usuário tem um livro próprio: a lista dele funciona e traz dados, então a ausência
+    // do livro do primeiro não pode ser só uma listagem quebrada e vazia.
+    const livroDoOutro = criarDadosLivro('-do-outro');
+    await new CadastroLivroPage(paginaDoOutro).cadastrar(livroDoOutro);
+    await expect(paginaDoOutro).toHaveURL(/\/catalogo$/);
     const listaDoOutro = new ListaLivrosPage(paginaDoOutro);
-    // Espera a listagem carregar antes de afirmar a ausência do livro.
-    await expect(paginaDoOutro.getByRole('heading', { name: 'Meus livros' })).toBeVisible();
-    await expect(paginaDoOutro.getByText('Carregando...')).toHaveCount(0);
+    await expect(listaDoOutro.celulasDoLivro(livroDoOutro.titulo)).toHaveText(valoresDaLinha(livroDoOutro));
     await expect(listaDoOutro.linhaDoLivro(livro.titulo)).toHaveCount(0);
+
+    const livrosDoOutro = await livrosDaApi(paginaDoOutro.request);
+    expect(livrosDoOutro.map((l) => l.titulo)).toContain(livroDoOutro.titulo);
+    expect(livrosDoOutro.filter((l) => l.titulo === livro.titulo || l.isbn === livro.isbn)).toEqual([]);
 
     await contextoDoOutro.close();
   });
